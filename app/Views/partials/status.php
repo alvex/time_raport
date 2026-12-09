@@ -10,6 +10,7 @@ $tr_statusIcon = [
     'submitted' => 'send',
     'approved'  => 'approved',
     'invalid'   => 'info',
+    'partial'   => 'info',   // adminvyerna: delvis inskickad vecka
 ][$status] ?? null;
 ?><span class="hf-status <?= View::e(View::statusClass($status)) ?>"><?php
 if ($tr_statusIcon !== null) { echo View::icon($tr_statusIcon); }

@@ -7,7 +7,7 @@ inga CREATE/ALTER/DROP, inga nya tabeller, inga nya index.
 |---|---|
 | scheduledev (legacy) | Ägare: bokningar, resurser, kunder, admin/godkännande |
 | InvoicesDev | Läser bokningsdata för fakturering; egna tabeller `cal_subscriptions`, `cal_subscription_pauses` |
-| time_raportDev (denna app) | Läser schema/kund/login; skriver ENDAST rapportstatus + timjustering (samma kolumner som legacy) |
+| time_raportDev (denna app) | Läser schema/kund/login; skriver ENDAST rapportstatus (inkl. admin-godkännande, FAS 7) + timjustering (samma kolumner som legacy) |
 
 ## Tabeller som används
 
@@ -33,12 +33,18 @@ Appen: **read-only** (aktiv-filter vid login).
 MyISAM ⇒ transaktioner/`FOR UPDATE` är no-ops; atomicitet kommer från
 villkorade UPDATE-satser.
 
-**Appens enda skrivningar (identiska med legacys eget resource-flöde):**
+**Appens enda skrivningar (identiska med legacys egna flöden):**
 
 | Operation | Kolumner | Legacy-motsvarighet |
 |---|---|---|
 | Skicka rapport | `is_pending = 1` (villkor `machid=? AND is_pending=0`) | `AdminDB::pending_reservation()` |
 | Justera timmar | `starttime, endtime, modified, old_hours` (villkor `machid=? AND is_pending=0`; raden förblir utkast) | `ResDB` UPDATE :333 |
+| Admin godkänner (FAS 7) | `is_pending = 2` (villkor `resid=? AND machid=? AND is_pending=1`) | `ResDB::approve_res()` :492-510 (legacy saknar machid-/statusvillkoren och `mod_recur`-varianten replikeras inte) |
+
+Godkännandet skriver ENDAST `is_pending` — aldrig tider, `modified`
+eller `old_hours` (verifierat mot legacy-koden; `approve_res` rör inget
+annat). Villkoret `is_pending = 1` gör dubbelgodkännanden och
+samtidighet mellan systemen ofarliga: andra förfrågan matchar 0 rader.
 
 **Låsningsregel (skärpt 2026-09-14, avviker från legacy):**
 
@@ -65,7 +71,12 @@ Appen: **read-only** (JOIN i alla bokningsfrågor).
 |---|---|---|
 | 0 | Utkast / ej rapporterad | default; admin-redigeringar |
 | 1 | Inskickad, väntar godkännande | anställd via submit (denna app: endast hela utkastveckor; legacy satte 1 även vid timjustering) |
-| 2 | Godkänd / låst | scheduledev admin (`tool=approval` → `approve_res`) |
+| 2 | Godkänd / låst | scheduledev admin (`tool=approval` → `approve_res`) OCH denna apps adminmodul (FAS 7) — samma kolumn, ingen separat lagring eller synk |
+
+Eftersom båda systemen läser/skriver samma `is_pending` är ett
+godkännande i det ena systemet omedelbart synligt i det andra.
+`cal_login.is_admin` (smallint, 5 konton = 1 i dev-datan) styr
+admin-behörigheten; appen läser kolumnen read-only vid login.
 
 Vecka lagras inte — den identifieras av bokningarnas `start_date` bucketad
 per ISO-vecka (`date('o')-Wdate('W')`). Veckostatus härleds: någon 0 → Utkast;

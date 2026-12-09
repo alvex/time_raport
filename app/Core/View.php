@@ -75,6 +75,7 @@ final class View
             'submitted' => 'hf-status--sent',
             'approved'  => 'hf-status--approved',
             'invalid'   => 'hf-status--attn',
+            'partial'   => 'hf-status--attn',   // adminvyerna: delvis inskickad
         ][$statusKey] ?? 'hf-status--open';
     }
 

@@ -11,8 +11,8 @@ final class AuthController
 {
     public function showLogin(): void
     {
-        if (Auth::check()) {
-            header('Location: ' . View::url('dashboard'));
+        if (Auth::check() || Auth::isAdmin()) {
+            header('Location: ' . View::url(Auth::check() ? 'dashboard' : 'admin'));
             return;
         }
         View::render('login', [
@@ -32,7 +32,9 @@ final class AuthController
         }
 
         if (Auth::attempt($email, $password)) {
-            header('Location: ' . View::url('dashboard'));
+            // Employees land on their day view; admin-only accounts
+            // (no employee identity) land on the admin dashboard.
+            header('Location: ' . View::url(Auth::check() ? 'dashboard' : 'admin'));
             return;
         }
 

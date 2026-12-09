@@ -55,7 +55,69 @@ nya XAMPP). Resultat: docs/DATABASE.md, docs/LEGACY_MAPPING.md.
 
 Endast förslag i ARCHITECTURE.md (`resource_time_entries`, SQL märkt
 "KÖR INTE UTAN GODKÄNNANDE"). Planerad tid röres aldrig; server-timestamps;
-ingen GPS.
+ingen GPS. **Ej aktiverad av FAS 7.**
+
+## FAS 7 — Adminmodul och godkännande av tidrapporter ✅ (2026-12-09)
+
+Administratörer hanterar hela godkännandeflödet direkt i TimeRapport i
+stället för `scheduledev admin.php?tool=approval`.
+
+- [x] Legacy-analys av godkännandet: `reserve.php:175` (`fn=approve`) →
+      `Reservation::approve_res` → `ResDB::approve_res`
+      (lib/db/ResDB.class.php:492-510): `UPDATE … SET is_pending = 2
+      WHERE resid = ?` — ENDAST `is_pending` skrivs. Admin-identifiering:
+      `cal_login.is_admin = 1` (lib/User.class.php:77) eller
+      adminEmail-match (lib/Auth.class.php:209).
+- [x] Admin-login: `Auth::attempt` + `ResourceRepository::findAdminByEmail`
+      (`is_admin = 1`, dublettskydd). adminEmail-fallbacken och
+      `$_SESSION['resources']`-bakdörren är MEDVETET inte replikerade
+      (se LEGACY_MAPPING.md). Verifierat i dev-DB: 5 adminkonton,
+      `info@hemfresh.se` finns dubbelt med `is_admin = 0`.
+- [x] Central rollgrind i `index.php` (`'admin'`-routes); anställd på
+      admin-route → 403 + loggrad; admin utan anställd-identitet
+      omdirigeras från anställdsidorna.
+- [x] `ApprovalRepository::approveOne`: härdad legacy-mutation
+      `is_pending = 2 WHERE resid = ? AND machid = ? AND is_pending = 1`
+      (atomär per sats på MyISAM; godkända/utkast matchar 0 rader).
+- [x] Staleness-fingerprints (rad + grupp) i `ApprovalService`:
+      ändringar i NÅGOT av systemen mellan granskning och POST ⇒
+      godkännandet nekas med "underlaget har ändrats".
+- [x] Admin-dashboard (`?page=admin`): kö-statistik (anställda/veckor/
+      pass/timmar som väntar), månadens rapporterade/godkända timmar,
+      justerade pass, ej rapporterat förra veckan, äldre väntande veckor.
+- [x] Rapportöversikt (`admin_reports`): gruppering per anställd+ISO-vecka,
+      sök/filter (anställd, vecka, datumintervall, status, avvikelse),
+      sortering, bulkgodkännande av markerade rapporter.
+- [x] Detaljvy (`admin_report`): per pass datum/kund/adress/tider/bokade/
+      rapporterade/diff/kommentar/status, veckototaler, godkänn enskilt
+      pass eller alla inskickade; utkast markerade och aldrig godkännbara.
+      Tvåstegsbekräftelse (data-confirm) före alla godkännanden.
+- [x] Historik (`admin_history`): godkända veckorapporter med filter.
+- [x] Audit-logg `storage/logs/approval-YYYY-MM.log.php`
+      (`App\Core\AuditLog`): admin, anställd, resid, gammal→ny status,
+      utfall, ip. Inga lösenord/kunddata. Admin-logins loggas också.
+- [x] i18n: admin-UI på sv/es/ru med bibehållen nyckelparitet
+      (`scripts/lang_check.php` PASS).
+- [x] Rollmedveten navigering: adminmeny (Översikt/Rapporter/Historik) i
+      bottennavigeringen + Hem/Översikt-knapp i toppfältet bredvid
+      logotypen (`.topbar-home`; anställd → dashboard, admin → admin;
+      aktiv startsida ifylld; endast ikon < 420 px). Logotypen länkar
+      till samma rollberoende startsida.
+- [x] Verifiering `scripts/approval_check.php`: logiktester PASS
+      (statushärledning, fingerprints, gruppering, timmatematik,
+      årsskiftesvecka 2026-W53). Rollgrind verifierad mot riktiga
+      `index.php` (anställd → 403 på alla admin-routes; oautentiserad →
+      login; postOnly). CLI-smoke-render av alla adminvyer mot riktig
+      data (486 äldre väntande veckorapporter i dev-datan).
+- [ ] **Användarsteg:** kör skrivtesterna:
+      `C:\xampp\php\php.exe -d zend.assertions=1 scripts\approval_check.php --write`
+      (testar mot EN gammal utkastbokning och återställer byte-exakt;
+      kördes inte automatiskt eftersom skrivning mot delad DB kräver
+      ditt godkännande).
+- [ ] **Användarsteg:** logga in med riktigt adminkonto (t.ex.
+      barbara@hemfresh.se) och godkänn en riktig vecka; kontrollera att
+      statusen syns i scheduledev (gamla miljön) och att fakturaunderlaget
+      i InvoicesDev är oförändrat.
 
 ## Kvarstående verifiering att göra med riktig användare
 

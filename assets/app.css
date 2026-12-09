@@ -301,6 +301,21 @@ a.hf-weekrow:hover { background: var(--surface-sunken); }
 .brand-logo { display: block; height: 32px; width: auto; }
 .brand-app { color: var(--ink-muted); font-weight: 400; font-size: 13px; }
 .topbar-actions { display: flex; align-items: center; gap: var(--space-1); }
+/* Tydlig "Hem/Översikt"-knapp bredvid logotypen */
+.topbar-home {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 40px; padding: 6px 14px; margin-left: var(--space-2);
+  border: 1px solid var(--border-control); border-radius: var(--radius-pill);
+  background: var(--surface); color: var(--primary); text-decoration: none;
+  font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap;
+}
+.topbar-home:hover { background: var(--primary-soft); }
+.topbar-home.is-active { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+/* På smala skärmar: endast husikonen (texten göms, taptarget behålls) */
+@media (max-width: 420px) {
+  .topbar-home { padding: 6px 10px; }
+  .topbar-home span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+}
 .logout-form { margin: 0; }
 .btn-link {
   background: none; border: none; color: var(--primary);
@@ -362,6 +377,57 @@ a.hf-weekrow:hover { background: var(--surface-sunken); }
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md);
   padding: var(--space-4); color: var(--ink-secondary); text-align: center;
 }
+
+/* ---------- Adminmodul ---------- */
+/* Admintabellerna behöver mer bredd än anställdas mobilflöde. */
+.hf-page--wide { max-width: 1100px; }
+
+.hf-statgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-3); }
+.hf-statcard {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card); padding: var(--space-3) var(--space-4);
+  display: grid; gap: 2px; align-content: start;
+}
+.hf-statcard__value { font-size: 24px; line-height: 30px; font-weight: 700; color: var(--ink); margin: 0; white-space: nowrap; }
+.hf-statcard__label { font-size: 13px; line-height: 18px; color: var(--ink-muted); font-weight: 600; margin: 0; }
+.hf-statcard--accent { border-top: 3px solid var(--primary); }
+.hf-statcard--accent .hf-statcard__value { color: var(--primary); }
+
+/* Filterformulär */
+.hf-filtergrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--space-3); }
+.hf-filteractions { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; margin-top: var(--space-3); }
+.hf-input {
+  min-height: var(--tap-min); width: 100%; border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm); background: var(--surface); color: var(--ink);
+  font: 400 16px/24px var(--font-sans); padding: 0 var(--space-3);
+}
+.hf-check { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-3); font-size: 15px; line-height: 22px; color: var(--ink-secondary); }
+.hf-check input, .hf-admintable__check input { width: 20px; height: 20px; accent-color: var(--primary); }
+
+/* Admintabell: alltid tabell, horisontell scroll på smala skärmar
+   (mobil/surfplatta) i stället for dubblerad kortmarkup. */
+.hf-admintable-wrap { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: var(--radius-md); }
+.hf-admintable { min-width: 760px; }
+.hf-admintable td { vertical-align: middle; }
+.hf-admintable .hf-btn { min-height: 40px; }
+.hf-admintable__check { width: 36px; }
+.hf-tablesub { color: var(--ink-muted); font-size: 13px; line-height: 18px; }
+.hf-cell--comment { max-width: 220px; }
+.hf-row--draft td { background: var(--surface-sunken); }
+
+/* Timavvikelse: grönt = fler timmar än bokat, orange = färre. */
+.hf-diffpos { color: var(--status-approved-ink); font-weight: 700; }
+.hf-diffneg { color: var(--attention-ink); font-weight: 700; }
+
+/* Namnchips (ej rapporterat förra veckan) */
+.hf-chiplist { list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; }
+.hf-chip {
+  display: inline-flex; align-items: center; min-height: 36px; padding: 4px 12px;
+  border: 1px solid var(--border-control); border-radius: var(--radius-pill);
+  background: var(--surface); color: var(--primary); text-decoration: none;
+  font-size: 14px; line-height: 20px; font-weight: 600;
+}
+.hf-chip:hover { background: var(--primary-soft); }
 
 /* ---------- Login och felsida ---------- */
 .login-page { display: flex; min-height: 100vh; align-items: center; justify-content: center; padding: var(--space-4); }

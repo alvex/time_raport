@@ -23,7 +23,12 @@ och rå databas, inte sida-vid-sida i browser.
 | Rapportpreview | `lib/Admin.class.php:319-331`, `templates/resources.template.php:261-331` | `ReportController::preview` + `views/report_preview.php` |
 | Submit: `is_pending = 1` på valda resids | `lib/Admin.class.php:332-340`, `lib/db/AdminDB.class.php:981-988` | `ReportService::submitReport` + `BookingRepository::markPending` |
 | Rapportmail till jobb@hemfresh.se, ämne "\<Namn\> Tid Redovisning!" | `lib/Admin.class.php:745-775`, `config/config.php:31` | `ReportService::buildEmailHtml` + `Core\Mailer` |
-| Godkännande (`is_pending = 2`) | `admin.php?tool=approval` → `lib/db/ResDB.class.php:492-507` | **Oförändrat i scheduledev** — nya appen läser bara statusen |
+| Godkännande (`is_pending = 2`) | `admin.php?tool=approval` → `reserve.php:175` (`fn=approve`) → `Reservation::approve_res:399` → `ResDB::approve_res` (`lib/db/ResDB.class.php:492-510`) | `ApprovalController::approve` + `ApprovalRepository::approveOne` (FAS 7) — samma mutation, härdad med `machid`- och `is_pending=1`-villkor |
+| Admin-identifiering (`is_admin`/adminEmail → `sessionAdmin`) | `lib/Auth.class.php:209-211`, `lib/User.class.php:77` | `Auth::attempt` + `ResourceRepository::findAdminByEmail` — ENBART `is_admin = 1` (se nedan) |
+| Admin-verktygsgrind | `admin.php:51`, `lib/Admin.class.php:106-123` | Central rollgrind i `index.php` (`'admin'`-routes) |
+| Godkännandeöversikt per månad | `lib/Admin.class.php:928-971` (`ToApproveReservations`), `AdminDB::get_resources_list:201` | `ApprovalController::reports` — gruppering per anställd+ISO-vecka med filter/sök/sortering |
+| Godkänd-historik | `admin.php?tool=approved` (`Admin.class.php:994-1022`) | `ApprovalController::history` |
+| Antal väntande | `AdminDB::get_num_pending_res:444` (`WHERE is_pending = 1`) | `ApprovalRepository::findAllPending` + dashboardens kö-statistik |
 | Statusfärger pending/godkänd | `templates/cpanel.template.php:557-567` | Badges Utkast/Inskickad/Godkänd |
 | Historik (bakåtbläddring + admin-vyer) | `ctrlpnl_resource.php?date=`, `admin.php?tool=approved` | `ReportController::history` (härledd per ISO-vecka) |
 
@@ -40,6 +45,12 @@ och rå databas, inte sida-vid-sida i browser.
 | `'Y'` + `'W'` för vecko-id (årsskiftesbugg) | ISO-år `'o'` + `'W'` — veckor runt nyår får korrekt år (kan avvika från legacys visning 29 dec–3 jan) |
 | BCC till anställd som aldrig fungerade (`$usr = isset(...)`-buggen) | Inte återskapad; mottagare är jobbEmail |
 | Ingen charset på DB-anslutningen + ad-hoc `utf8_encode` | Explicit latin1-anslutning + `View::text()`-normalisering (se DATABASE.md) |
+| adminEmail-fallback ger admin-session på e-postmatch (`Auth.class.php:209`) | `info@hemfresh.se` finns DUBBELT i cal_login, båda kundkonton med `is_admin = 0` — fallbacken vore både tvetydig och en eskalering. Admin = `is_admin = 1`, punkt. |
+| `$_SESSION['resources']` öppnar admin-verktygen (`admin.php:51`) | Privilegie-eskalering — rollen kommer enbart från `is_admin` vid login |
+| Godkännande utan villkor (`UPDATE … WHERE resid = ?`) | Villkoren `machid = ? AND is_pending = 1` gör att utkast, redan godkända rader och andra anställdas rader matchar 0 rader |
+| `mod_recur`-godkännande (`OR parentid = ?` godkänner HELA serien, även framtida/ej inskickade bokningar) | Godkännande sker alltid per explicit listad bokning |
+| Godkännandemail till bokningens ägare = KUNDEN (`Reservation::approve_res:417`, `e_app`) | Inte replikerat — godkännandet är en intern administrativ handling; kunden ska inte mejlas från tidrapportflödet |
+| Admin-vyer visar råa lagrade tider (adminens `hourOffset = 0`) | Admin-vyerna visar tider med den ANSTÄLLDAS visningsoffset — samma tider som den anställda ser och som står i rapportmailet |
 
 ## Nya beteenden utan legacy-motsvarighet
 

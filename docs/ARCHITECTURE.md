@@ -1,8 +1,10 @@
 # ARCHITECTURE — HemFresh TimeRapport
 
-Fristående webbapp för anställdas (resources) schema och veckotidrapportering.
-Ersätter det anställd-vända flödet i legacy `scheduledev` (phpScheduleIt 1.2-fork)
-men delar databas med `scheduledev` och `InvoicesDev` — **utan schemaändringar**.
+Fristående webbapp för anställdas (resources) schema och veckotidrapportering
+samt administratörers godkännande av tidrapporterna (FAS 7).
+Ersätter det anställd-vända flödet och admin-godkännandet i legacy
+`scheduledev` (phpScheduleIt 1.2-fork) men delar databas med `scheduledev`
+och `InvoicesDev` — **utan schemaändringar**.
 
 ## Miljö
 
@@ -53,6 +55,33 @@ extra lager.
 - **Tidrapporten** är ingen egen tabell: submit = `is_pending = 1` på veckans
   bokningar + HTML-e-post (se LEGACY_MAPPING.md). Historik härleds per vecka
   ur bokningarnas `is_pending`.
+
+- **Roller:** sätts ENBART vid login från databasen och lagras i sessionen.
+  Anställd = `cal_login.keys = 2` + aktiv `cal_resources`-rad
+  (`$_SESSION['resource_id']`); administratör = `cal_login.is_admin = 1`
+  (`$_SESSION['admin_id']`). Ett konto kan ha båda. Routes deklarerar sin
+  roll i `app/routes.php` (false | true | 'admin' | 'any') och grinden
+  ligger centralt i `index.php` — en anställd på en admin-route får 403.
+
+- **Adminmodulen** (`app/Controllers/Admin/*`, `app/Services/ApprovalService`,
+  `app/Repositories/ApprovalRepository`, `app/Views/admin/*`): dashboard,
+  rapportöversikt grupperad per anställd+ISO-vecka, detaljvy och historik.
+  Godkännande = samma mutation som legacy (`is_pending = 2`) men härdad
+  med villkoren `machid = ? AND is_pending = 1` och staleness-fingerprints
+  (se SECURITY.md). Delad statusmaskin ⇒ godkännanden syns omedelbart i
+  båda systemen utan synkronisering. Admin-sidorna använder bredare layout
+  (`hf-page--wide`) med horisontellt skrollbara tabeller på mobil.
+  Audit-trail: `App\Core\AuditLog` → `storage/logs/approval-YYYY-MM.log.php`.
+
+- **Navigering (rollmedveten):** layouten (`app/Views/layout.php`) väljer
+  meny efter sessionens roll. Anställd: Idag/Vecka/Tidrapport/Historik;
+  admin: Översikt/Rapporter/Historik i bottennavigeringen (+ "Idag" för
+  konton med båda rollerna). Toppfältet har en Hem-knapp
+  (`.topbar-home`) bredvid logotypen: "Hem" → `?page=dashboard` för
+  anställda, "Översikt" → `?page=admin` för administratörer; aktiv
+  startsida visas ifylld, och på skärmar < 420 px visas enbart husikonen
+  (texten behålls för skärmläsare). Logotypen länkar till samma
+  rollberoende startsida.
 
 ## Planerad tid vs faktisk tid (framtida check-in/check-out)
 

@@ -8,13 +8,27 @@ use App\Core\View;
 // text inom tummens räckvidd. Ikonerna kommer från View::icon().
 // OBS: vyerna återanvänder variabelnamnet $tr_nav för en ikon, och
 // navigeringen renderas efter innehållet — därför ett eget namn här.
-$tr_menuItems = [
-    ['page' => 'dashboard',      'label' => t('nav.today'),   'icon' => 'home',     'match' => ['dashboard']],
-    ['page' => 'week',           'label' => t('nav.week'),    'icon' => 'calendar', 'match' => ['week', 'job']],
-    ['page' => 'report_preview', 'label' => t('nav.report'),  'icon' => 'report',   'match' => ['report_preview']],
-    ['page' => 'history',        'label' => t('nav.history'), 'icon' => 'history',  'match' => ['history']],
-];
+// Admins får adminmenyn; ett konto som är både anställd och admin får
+// även sin egen dagvy. Rollen kommer enbart från sessionen (Auth).
+if (Auth::isAdmin()) {
+    $tr_menuItems = [
+        ['page' => 'admin',         'label' => t('admin.nav_overview'), 'icon' => 'home',    'match' => ['admin']],
+        ['page' => 'admin_reports', 'label' => t('admin.nav_reports'),  'icon' => 'report',  'match' => ['admin_reports', 'admin_report']],
+        ['page' => 'admin_history', 'label' => t('admin.nav_history'),  'icon' => 'history', 'match' => ['admin_history']],
+    ];
+    if (Auth::check()) {
+        $tr_menuItems[] = ['page' => 'dashboard', 'label' => t('nav.today'), 'icon' => 'calendar', 'match' => ['dashboard', 'week', 'job', 'report_preview', 'history']];
+    }
+} else {
+    $tr_menuItems = [
+        ['page' => 'dashboard',      'label' => t('nav.today'),   'icon' => 'home',     'match' => ['dashboard']],
+        ['page' => 'week',           'label' => t('nav.week'),    'icon' => 'calendar', 'match' => ['week', 'job']],
+        ['page' => 'report_preview', 'label' => t('nav.report'),  'icon' => 'report',   'match' => ['report_preview']],
+        ['page' => 'history',        'label' => t('nav.history'), 'icon' => 'history',  'match' => ['history']],
+    ];
+}
 $tr_currentPage = (string)($_GET['page'] ?? 'dashboard');
+$tr_isAdminPage = strncmp($tr_currentPage, 'admin', 5) === 0;
 $tr_return = '?' . (string)($_SERVER['QUERY_STRING'] ?? '');
 ?><!DOCTYPE html>
 <html lang="<?= View::e(Translator::locale()) ?>" data-i18n-sending="<?= View::e(t('common.sending')) ?>">
@@ -27,9 +41,18 @@ $tr_return = '?' . (string)($_SERVER['QUERY_STRING'] ?? '');
 <body class="hf">
 <header class="topbar">
   <div class="topbar-inner">
-    <a class="brand" href="<?= View::e(View::url('dashboard')) ?>">
+    <?php
+    // Startsidan beror på rollen: admin → adminöversikten, anställd → Idag.
+    $tr_homePage = Auth::isAdmin() ? 'admin' : 'dashboard';
+    ?>
+    <a class="brand" href="<?= View::e(View::url($tr_homePage)) ?>">
       <img class="brand-logo" src="images/hemfresh_logo.png" alt="HemFresh"><span class="brand-app">TimeRapport</span>
     </a>
+    <?php if (Auth::check() || Auth::isAdmin()): ?>
+    <a class="topbar-home<?= $tr_currentPage === $tr_homePage ? ' is-active' : '' ?>" href="<?= View::e(View::url($tr_homePage)) ?>">
+      <?= View::icon('home', 'hf-icon hf-icon--sm') ?><span><?= View::e(Auth::isAdmin() ? t('admin.nav_overview') : t('nav.home')) ?></span>
+    </a>
+    <?php endif; ?>
     <div class="topbar-actions">
       <details class="langmenu">
         <summary aria-label="<?= View::e(t('lang.label')) ?>"><?= View::e(strtoupper(Translator::locale())) ?></summary>
@@ -55,14 +78,14 @@ $tr_return = '?' . (string)($_SERVER['QUERY_STRING'] ?? '');
   </div>
 </header>
 
-<main class="hf-page">
+<main class="hf-page<?= $tr_isAdminPage ? ' hf-page--wide' : '' ?>">
 <?php require $tr_content_template; ?>
 <footer class="footer">HemFresh TimeRapport</footer>
 </main>
 
-<?php if (Auth::check()): ?>
+<?php if (Auth::check() || Auth::isAdmin()): ?>
 <nav class="hf-nav" aria-label="<?= View::e(t('nav.aria')) ?>">
-  <ul>
+  <ul style="grid-template-columns: repeat(<?= count($tr_menuItems) ?>, 1fr)">
     <?php foreach ($tr_menuItems as $item): $active = in_array($tr_currentPage, $item['match'], true); ?>
     <li><a href="<?= View::e(View::url($item['page'])) ?>"<?= $active ? ' aria-current="page"' : '' ?>>
       <span class="hf-pill"><?= View::icon($item['icon']) ?></span><?= View::e($item['label']) ?>

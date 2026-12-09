@@ -9,12 +9,18 @@ use App\Repositories\ResourceRepository;
  * Authentication against the legacy cal_login table.
  *
  * v1 verifies md5($password) against cal_login.password (char(32)) for
- * employee accounts (`keys` = 2) whose cal_resources.status = 'a'.
+ * employee accounts (`keys` = 2) whose cal_resources.status = 'a', and
+ * for administrator accounts (is_admin = 1 — see
+ * ResourceRepository::findAdminByEmail for what legacy behavior is
+ * deliberately NOT replicated).
  * The column cannot hold a modern hash, so migration is documented as a
  * separate proposal in docs/SECURITY.md — accounts are NOT rehashed here.
  *
- * The authenticated resource id (cal_login.memberid == cal_resources.machid)
- * lives ONLY in the session; it is never read from the URL.
+ * Roles live ONLY in the session, set from the database row at login:
+ *   resource_id  -> employee identity (cal_resources.machid)
+ *   admin_id     -> administrator identity (cal_login.memberid)
+ * Never read from the URL or any client-controlled value. An account
+ * that is both an active employee and is_admin = 1 gets both.
  */
 final class Auth
 {
@@ -29,7 +35,12 @@ final class Auth
         }
 
         $repo = new ResourceRepository();
+        $isEmployee = true;
         $row = $repo->findActiveEmployeeByEmail($email);
+        if ($row === null) {
+            $isEmployee = false;
+            $row = $repo->findAdminByEmail($email);
+        }
         if ($row === null) {
             self::registerFailure($email);
             return false;
@@ -37,11 +48,20 @@ final class Auth
 
         if (!hash_equals(strtolower($row['password']), md5($password))) {
             self::registerFailure($email);
+            if ((int)($row['is_admin'] ?? 0) === 1) {
+                AuditLog::adminLogin((string)$row['memberid'], false);
+            }
             return false;
         }
 
         Session::regenerate();
-        $_SESSION['resource_id'] = $row['memberid'];   // == cal_resources.machid
+        if ($isEmployee) {
+            $_SESSION['resource_id'] = $row['memberid'];   // == cal_resources.machid
+        }
+        if ((int)($row['is_admin'] ?? 0) === 1) {
+            $_SESSION['admin_id'] = (string)$row['memberid'];
+            AuditLog::adminLogin((string)$row['memberid'], true);
+        }
         $_SESSION['name']        = View::text($row['fname']);
         $_SESSION['hour_offset'] = (float)$row['timezone'] - (float)tr_config('legacy_tz_base', 0.0);
         $_SESSION['login_time']  = time();
@@ -52,6 +72,23 @@ final class Auth
     public static function check(): bool
     {
         return isset($_SESSION['resource_id']);
+    }
+
+    /**
+     * Administrator role, set at login from cal_login.is_admin = 1 and
+     * stored ONLY in the session — never derived from client data or
+     * URL parameters. Every admin route/endpoint is gated on this
+     * server-side (index.php).
+     */
+    public static function isAdmin(): bool
+    {
+        return isset($_SESSION['admin_id']);
+    }
+
+    /** The authenticated administrator's cal_login.memberid. */
+    public static function adminId(): string
+    {
+        return (string)$_SESSION['admin_id'];
     }
 
     /** The ONLY source of the authenticated machid/memberid. */
