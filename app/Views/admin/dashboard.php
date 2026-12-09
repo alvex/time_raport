@@ -12,13 +12,17 @@ $tr_hours = static fn(float $h) => View::hours(TimeFormatter::formatHours($h));
 <h1 class="hf-page-title"><?= View::e(t('admin.dash_title')) ?></h1>
 <p class="hf-page-sub"><?= View::e(t('admin.dash_sub')) ?></p>
 
+<?php // Bläddra vecka för vecka: länkarna öppnar rapportvyn för vald vecka.
+View::partial('week_nav', ['nav' => $stats['weekNav'], 'page' => 'admin_reports', 'params' => []]); ?>
+
 <!-- Kö: allt som väntar på godkännande, oavsett ålder -->
 <section class="hf-section" aria-labelledby="tr-adm-queue">
   <div class="hf-section-head">
     <h2 class="hf-section-title" id="tr-adm-queue"><?= View::e(t('admin.queue_title')) ?></h2>
     <a class="hf-btn hf-btn--text" href="<?= View::e(View::url('admin_reports', ['status' => 'submitted'])) ?>"><?= View::e(t('admin.goto_reports')) ?></a>
   </div>
-  <p class="hf-section-note" style="margin:0 0 var(--space-3)"><?= View::e(t('admin.queue_active_note')) ?>
+  <p class="hf-section-note" style="margin:0 0 var(--space-3)"><?= View::e(t('admin.queue_window_note', ['days' => \App\Services\ApprovalService::QUEUE_WINDOW_DAYS])) ?>
+    <?= View::e(t('admin.queue_active_note')) ?>
     <a href="<?= View::e(View::url('admin_reports_all')) ?>"><?= View::e(t('admin.reports_all_link')) ?></a></p>
   <div class="hf-statgrid">
     <div class="hf-statcard">

@@ -76,6 +76,25 @@ extra lager.
   **Aktiv/inaktiv-filtrering:** adminöversikten och `admin_reports` visar
   som standard ENDAST aktiva anställda (`cal_resources.status = 'a'`);
   filtret ligger server-side i `ApprovalRepository` (`$activeOnly`).
+
+  **30-dagarsfönster på adminöversikten:** översiktens kö-räknare
+  (väntande rapporter/pass/timmar/anställda) och "äldre veckor"-listan
+  omfattar endast uppdrag vars `cal_reservations.start_date` ligger inom
+  de senaste `ApprovalService::QUEUE_WINDOW_DAYS` (30) dagarna — rullande
+  gräns från midnatt Europe/Stockholm (tidszonen sätts i bootstrap),
+  server-side i `ApprovalRepository::findAllPending(..., $minStartTs)`.
+  Översikten visar en diskret informationstext om fönstret. Äldre
+  väntande rapporter finns alltid kvar i "Alla inskickade tidrapporter"
+  (ingen datumgräns) och kan granskas/godkännas där — inget raderas,
+  ändras eller godkänns automatiskt.
+
+  **Veckonavigering:** partialen `partials/week_nav.php` ("‹ Föregående
+  vecka · Vecka N · intervall · Nästa vecka ›", data från
+  `ApprovalService::weekNav()`) visas under adminöversiktens rubrik
+  (centrerad på innevarande vecka; länkar till `admin_reports?week=…`)
+  och i rapportvyerna när ett veckofilter är valt (bläddrar vidare,
+  övriga filter bevaras; "Till denna vecka"-genväg när annan vecka
+  visas). Responsiv: på smala skärmar visas endast pilknapparna.
   `admin_reports_all` ("Alla inskickade tidrapporter", länkad från
   dashboarden) återanvänder samma controller/service/vy men inkluderar
   inaktiva anställda (diskret "Inaktiv"-markering) och listar utan

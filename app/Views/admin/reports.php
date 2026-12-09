@@ -39,6 +39,18 @@ $tot = $overview['totals'];
   · <a href="<?= View::e(View::url($showAll ? 'admin_reports' : 'admin_reports_all')) ?>"><?= View::e(t($showAll ? 'admin.only_active_link' : 'admin.reports_all_link')) ?></a>
 </p>
 
+<?php if (!empty($overview['weekNav'])):
+    // Bläddra vidare vecka för vecka; övriga aktiva filter bevaras.
+    $tr_navParams = [];
+    if (!empty($f['machid'])) { $tr_navParams['machid'] = $f['machid']; }
+    if ($f['status'] !== 'all') { $tr_navParams['status'] = $f['status']; }
+    if (!empty($f['dev'])) { $tr_navParams['dev'] = '1'; }
+    if ($f['q'] !== '') { $tr_navParams['q'] = $f['q']; }
+    if ($f['sort'] !== 'week') { $tr_navParams['sort'] = $f['sort']; }
+    if ($f['dir'] !== 'desc') { $tr_navParams['dir'] = $f['dir']; }
+    View::partial('week_nav', ['nav' => $overview['weekNav'], 'page' => $tr_page, 'params' => $tr_navParams]);
+endif; ?>
+
 <section class="hf-section">
   <details class="hf-details hf-panel" <?= ($f['machid'] || $f['week'] || $f['from'] || $f['to'] || $f['status'] !== 'all' || $f['dev'] || $f['q'] !== '') ? 'open' : '' ?>>
     <summary class="hf-btn hf-btn--text" style="padding-left:0"><?= View::e(t('admin.f_toggle')) ?></summary>

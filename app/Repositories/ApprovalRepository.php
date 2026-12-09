@@ -88,16 +88,27 @@ final class ApprovalRepository
      *
      * $activeOnly = true (dashboard default) counts only active
      * employees; false includes inactive ones (status 'u').
+     *
+     * $minStartTs limits to bookings whose start_date (midnight-ts,
+     * Europe/Stockholm via bootstrap) is on/after the given timestamp —
+     * the dashboard's rolling 30-day window. null = no date limit
+     * ("Alla inskickade tidrapporter").
      */
-    public function findAllPending(bool $activeOnly = true): array
+    public function findAllPending(bool $activeOnly = true, ?int $minStartTs = null): array
     {
         $sql = self::SELECT_ADMIN . "
             WHERE res.is_pending = 1
               AND res.is_blackout <> 1"
-            . ($activeOnly ? " AND rs.status = 'a'" : '') . "
+            . ($activeOnly ? " AND rs.status = 'a'" : '');
+        $params = [];
+        if ($minStartTs !== null) {
+            $sql .= " AND res.start_date >= ?";
+            $params[] = $minStartTs;
+        }
+        $sql .= "
             ORDER BY res.start_date, rs.name, res.starttime";
         $stmt = Database::get()->prepare($sql);
-        $stmt->execute();
+        $stmt->execute($params);
         return $stmt->fetchAll();
     }
 

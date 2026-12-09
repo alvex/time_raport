@@ -118,6 +118,30 @@ stället för `scheduledev admin.php?tool=approval`.
       alla-vyn; fingerprint kö-vy ↔ detaljvy konsistent; nya routen
       rollgrindad (anställd → 403); 22/22 kontroller PASS +
       lang-/parity-/approval-sviterna gröna.
+- [x] **30-dagarsfönster på adminöversikten (2026-12-09):** översiktens
+      kö-räknare och "äldre veckor"-listan omfattar endast väntande
+      uppdrag med `start_date` inom de senaste 30 dagarna
+      (`ApprovalService::QUEUE_WINDOW_DAYS`), rullande gräns från
+      midnatt Europe/Stockholm; server-side i
+      `ApprovalRepository::findAllPending(..., $minStartTs)`. Diskret
+      informationstext på översikten (sv/es/ru). Äldre väntande
+      rapporter nås oförändrat via "Alla inskickade tidrapporter" och
+      kan fortfarande godkännas; inget raderas/ändras/autogodkänns.
+      Verifierat: facit-SQL ↔ repo ↔ dashboardräknare, äldre rader
+      exkluderade ur översikten men kvar i alla-vyn (1 454 st i
+      dev-datan), weekDetail för gammal vecka fungerar, 11/11
+      kontroller PASS + tidigare sviter gröna. Obs: i dev-datan är
+      samtliga väntande uppdrag äldre än 30 dagar, så översiktens kö är
+      tom där tills nya rapporter skickas in.
+- [x] **Veckonavigering (2026-12-09):** "‹ Föregående vecka · Vecka N ·
+      intervall · Nästa vecka ›" under adminöversiktens rubrik (länkar
+      till rapportvyn för vald vecka) och i rapportvyerna vid aktivt
+      veckofilter (bläddring vecka för vecka med bevarade filter +
+      "Till denna vecka"-genväg). Ny partial `partials/week_nav.php`,
+      `ApprovalService::weekNav()`, CSS `.hf-weeknav` (endast pilar på
+      smala skärmar), nycklar sv/es/ru. Verifierat: 16/16 kontroller
+      PASS (inkl. årsgräns 2026-W01 → 2025-W53) + tidigare sviter
+      gröna.
 - [x] Verifiering `scripts/approval_check.php`: logiktester PASS
       (statushärledning, fingerprints, gruppering, timmatematik,
       årsskiftesvecka 2026-W53). Rollgrind verifierad mot riktiga

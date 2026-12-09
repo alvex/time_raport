@@ -419,6 +419,37 @@ a.hf-weekrow:hover { background: var(--surface-sunken); }
 .hf-diffpos { color: var(--status-approved-ink); font-weight: 700; }
 .hf-diffneg { color: var(--attention-ink); font-weight: 700; }
 
+/* Veckonavigering: ‹ Föregående vecka | Vecka N · intervall | Nästa vecka › */
+.hf-weeknav {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: var(--space-2); margin: 0 0 var(--space-4);
+}
+.hf-weeknav__btn {
+  display: inline-flex; align-items: center; gap: 6px; flex: none;
+  min-height: 40px; padding: 6px 14px;
+  border: 1px solid var(--border-control); border-radius: var(--radius-pill);
+  background: var(--surface); color: var(--primary); text-decoration: none;
+  font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap;
+}
+.hf-weeknav__btn:hover { background: var(--primary-soft); }
+.hf-weeknav__label { text-align: center; min-width: 0; }
+.hf-weeknav__current {
+  display: inline-block; color: var(--ink); text-decoration: none;
+  font-size: 15px; line-height: 22px; font-weight: 700;
+}
+.hf-weeknav__current:hover { color: var(--primary); }
+.hf-weeknav__today {
+  display: block; margin-top: 2px; color: var(--primary);
+  font-size: 13px; line-height: 18px; text-decoration: none;
+}
+.hf-weeknav__today:hover { text-decoration: underline; }
+/* På smala skärmar: endast pilarna (texten göms, taptarget behålls) */
+@media (max-width: 520px) {
+  .hf-weeknav__btn { padding: 6px 10px; }
+  .hf-weeknav__btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .hf-weeknav__current { font-size: 14px; }
+}
+
 /* Diskret markering av inaktiv anställd ("Alla inskickade"-vyn, detaljvyn) */
 .hf-badge-inactive {
   display: inline-block; vertical-align: middle; margin-left: var(--space-1);

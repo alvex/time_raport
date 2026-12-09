@@ -41,6 +41,13 @@ final class ApprovalService
     /** Admin week status keys: draft | partial | submitted | approved | none. */
     public const WEEK_RANGE_MAX_DAYS = 366;
 
+    /**
+     * Adminöversiktens rullande fönster: väntande uppdrag vars start_date
+     * ligger längre tillbaka än så visas inte där (men alltid i
+     * "Alla inskickade tidrapporter", där de fortfarande kan godkännas).
+     */
+    public const QUEUE_WINDOW_DAYS = 30;
+
     private ApprovalRepository $repo;
     private ScheduleService $schedule;
 
@@ -333,6 +340,9 @@ final class ApprovalService
             'groups'    => $groups,
             'totals'    => $totals,
             'queueMode' => $queueMode,
+            // Veckonavigering endast när ett veckofilter är valt — då
+            // bläddrar ‹/› vidare till intilliggande veckor.
+            'weekNav'   => $week !== null ? $this->weekNav($week) : null,
             'filters'   => [
                 'machid' => $machid, 'week' => $week,
                 'from'   => $from !== null ? date('Y-m-d', $from) : '',
@@ -517,15 +527,38 @@ final class ApprovalService
      * The QUEUE block is global (every is_pending = 1 row regardless of
      * age); the PERIOD block covers one month (default: current).
      */
+    /**
+     * Data för veckonavigeringen "‹ Föregående vecka · Vecka N · Nästa
+     * vecka ›" (partials/week_nav.php): adminöversikten centrerar på
+     * innevarande vecka, rapportvyn på det valda veckofiltret.
+     */
+    public function weekNav(string $isoWeek): array
+    {
+        $current = $this->schedule->currentIsoWeek();
+        return [
+            'week'        => $isoWeek,
+            'prev'        => $this->schedule->adjacentWeek($isoWeek, -1),
+            'next'        => $this->schedule->adjacentWeek($isoWeek, 1),
+            'weekNumber'  => $this->schedule->weekNumber($isoWeek),
+            'rangeLabel'  => $this->schedule->weekRangeLabel($isoWeek),
+            'isCurrent'   => $isoWeek === $current,
+            'currentWeek' => $current,
+        ];
+    }
+
     public function dashboard(?string $month): array
     {
         $currentWeek = $this->schedule->currentIsoWeek();
         $month = $this->schedule->normalizeMonth($month) ?? $this->schedule->currentMonth();
         $mb = $this->schedule->monthBounds($month);
 
-        // --- Queue (global, ENDAST aktiva anställda; "Alla inskickade
-        // tidrapporter"-vyn visar även inaktiva) -------------------------
-        $pendingRows = $this->repo->findAllPending(true);
+        // --- Queue: ENDAST aktiva anställda och ENDAST uppdrag vars
+        // start_date ligger inom de senaste 30 dagarna (rullande gräns,
+        // midnatt Europe/Stockholm — bootstrap sätter tidszonen). Äldre
+        // väntande rapporter nås via "Alla inskickade tidrapporter" och
+        // kan fortfarande godkännas där. ---------------------------------
+        $queueCutoff = strtotime('today -' . self::QUEUE_WINDOW_DAYS . ' days');
+        $pendingRows = $this->repo->findAllPending(true, $queueCutoff);
         $pendingGroups = $this->buildGroups($pendingRows);
         $pendingMinutes = 0;
         $pendingEmployees = [];
@@ -576,6 +609,7 @@ final class ApprovalService
         asort($notReported, SORT_FLAG_CASE | SORT_STRING);
 
         return [
+            'weekNav'           => $this->weekNav($currentWeek),
             'month'             => $month,
             'monthLabel'        => $this->schedule->monthLabel($month),
             'prevMonth'         => $this->schedule->adjacentMonth($month, -1),
