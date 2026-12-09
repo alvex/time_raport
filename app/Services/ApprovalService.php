@@ -167,6 +167,7 @@ final class ApprovalService
             [$machid, $isoWeek] = explode('|', $key, 2);
             $booked = 0.0;
             $reported = 0.0;
+            $pendingHours = 0.0;
             $pending = $approved = $draft = $adjusted = 0;
             foreach ($bucket as $r) {
                 $minutes = (int)$r['endtime'] - (int)$r['starttime'];
@@ -179,7 +180,7 @@ final class ApprovalService
                     $adjusted++;
                 }
                 switch ((int)$r['is_pending']) {
-                    case 1: $pending++; break;
+                    case 1: $pending++; $pendingHours += $rep; break;
                     case 2: $approved++; break;
                     default: $draft++; break;
                 }
@@ -196,9 +197,13 @@ final class ApprovalService
                 'reported_hours' => $reported,
                 'diff_hours'     => $reported - $booked,
                 'pendingCount'   => $pending,
+                'pending_hours'  => $pendingHours,
                 'approvedCount'  => $approved,
                 'draftCount'     => $draft,
                 'adjustedCount'  => $adjusted,
+                // cal_resources.status: 'a' aktiv / 'u' inaktiv — för den
+                // diskreta inaktiv-markeringen i "alla"-vyn.
+                'inactive'       => ($bucket[0]['resource_status'] ?? 'a') !== 'a',
                 'status'         => self::adminWeekStatus($bucket),
                 'fingerprint'    => self::groupFingerprint($bucket),
             ];
@@ -214,16 +219,31 @@ final class ApprovalService
      * Parse+validate the overview query (everything falls back to safe
      * defaults — manipulated parameters can never widen access, only
      * change which rows the admin sees), fetch and group.
+     *
+     * $opts (server-side, never from the request):
+     *   includeInactive  false = ONLY active employees (cal_resources.
+     *                    status 'a') — the admin default. true = the
+     *                    "Alla inskickade tidrapporter" view and history.
+     *   queueDefault     true = when the request gives no explicit
+     *                    period (week/from/to), show the ENTIRE approval
+     *                    queue (every is_pending = 1 row regardless of
+     *                    age) instead of the last-12-weeks range.
      */
-    public function buildOverview(array $q): array
+    public function buildOverview(array $q, array $opts = []): array
     {
+        $includeInactive = !empty($opts['includeInactive']);
+        $queueDefault = !empty($opts['queueDefault']);
         $currentWeek = $this->schedule->currentIsoWeek();
 
         // --- period ---------------------------------------------------
         $week = $this->schedule->normalizeIsoWeek(isset($q['week']) && is_string($q['week']) ? $q['week'] : null);
         $from = $this->parseDate($q['from'] ?? null);
         $to = $this->parseDate($q['to'] ?? null);
-        if ($week !== null) {
+        $queueMode = $queueDefault && $week === null && $from === null && $to === null;
+        $startTs = $endTs = 0;
+        if ($queueMode) {
+            // Hela godkännandekön — perioden bestäms av raderna själva.
+        } elseif ($week !== null) {
             $b = $this->schedule->weekBounds($week);
             $startTs = $b['start'];
             $endTs = $b['end'];
@@ -259,8 +279,18 @@ final class ApprovalService
             ? $q['sort'] : 'week';
         $dir = (isset($q['dir']) && $q['dir'] === 'asc') ? 'asc' : 'desc';
 
-        $rows = $this->repo->findAllBetween($startTs, $endTs, $machid);
+        if ($queueMode) {
+            // Hela kön (alla is_pending = 1); machid-filtret appliceras
+            // på grupperna nedan. Aktiv-filtret ligger server-side i
+            // repositoryt.
+            $rows = $this->repo->findAllPending(!$includeInactive);
+        } else {
+            $rows = $this->repo->findAllBetween($startTs, $endTs, $machid, !$includeInactive);
+        }
         $groups = array_values($this->buildGroups($rows));
+        if ($queueMode && $machid !== null) {
+            $groups = array_values(array_filter($groups, static fn($g) => $g['machid'] === $machid));
+        }
 
         // --- filter -----------------------------------------------------
         $groups = array_values(array_filter($groups, static function (array $g) use ($status, $devOnly, $search): bool {
@@ -289,8 +319,20 @@ final class ApprovalService
             return $dir === 'asc' ? $cmp : -$cmp;
         });
 
+        // Totaler för det som visas: väntande veckorapporter/pass/timmar.
+        $totals = ['pendingGroups' => 0, 'pendingBookings' => 0, 'pendingHours' => 0.0];
+        foreach ($groups as $g) {
+            if ($g['pendingCount'] > 0) {
+                $totals['pendingGroups']++;
+                $totals['pendingBookings'] += $g['pendingCount'];
+                $totals['pendingHours'] += $g['pending_hours'];
+            }
+        }
+
         return [
             'groups'    => $groups,
+            'totals'    => $totals,
+            'queueMode' => $queueMode,
             'filters'   => [
                 'machid' => $machid, 'week' => $week,
                 'from'   => $from !== null ? date('Y-m-d', $from) : '',
@@ -298,10 +340,14 @@ final class ApprovalService
                 'status' => $status, 'dev' => $devOnly, 'q' => $search,
                 'sort'   => $sort, 'dir' => $dir,
             ],
-            'rangeText' => date('Y-m-d', $startTs) . ' – ' . date('Y-m-d', $endTs),
+            'rangeText' => $queueMode ? '' : date('Y-m-d', $startTs) . ' – ' . date('Y-m-d', $endTs),
             'employees' => array_map(
-                static fn(array $e) => ['machid' => $e['machid'], 'name' => View::text($e['name'])],
-                $this->repo->activeEmployees()
+                static fn(array $e) => [
+                    'machid'   => $e['machid'],
+                    'name'     => View::text($e['name']),
+                    'inactive' => ($e['status'] ?? 'a') !== 'a',
+                ],
+                $this->repo->employees(!$includeInactive)
             ),
         ];
     }
@@ -344,6 +390,7 @@ final class ApprovalService
             'weekNumber'     => $this->schedule->weekNumber($norm),
             'rangeLabel'     => $this->schedule->weekRangeLabel($norm),
             'employee_name'  => $rows[0]['employee_name'],
+            'inactive'       => ($raw[0]['resource_status'] ?? 'a') !== 'a',
             'rows'           => $rows,
             'booked_hours'   => $booked,
             'reported_hours' => $reported,
@@ -476,8 +523,9 @@ final class ApprovalService
         $month = $this->schedule->normalizeMonth($month) ?? $this->schedule->currentMonth();
         $mb = $this->schedule->monthBounds($month);
 
-        // --- Queue (global) --------------------------------------------
-        $pendingRows = $this->repo->findAllPending();
+        // --- Queue (global, ENDAST aktiva anställda; "Alla inskickade
+        // tidrapporter"-vyn visar även inaktiva) -------------------------
+        $pendingRows = $this->repo->findAllPending(true);
         $pendingGroups = $this->buildGroups($pendingRows);
         $pendingMinutes = 0;
         $pendingEmployees = [];
@@ -496,7 +544,8 @@ final class ApprovalService
         // monthBounds' end is EXCLUSIVE (first day of next month); the
         // repository range filter is inclusive on end_date, so step back
         // one calendar day to the month's true last midnight (DST-safe).
-        $rows = $this->repo->findAllBetween($mb['start'], strtotime('-1 day', $mb['end']));
+        // Endast AKTIVA anställda — adminöversiktens standard.
+        $rows = $this->repo->findAllBetween($mb['start'], strtotime('-1 day', $mb['end']), null, true);
         $reportedMinutes = $approvedMinutes = 0;
         $adjustedCount = 0;
         foreach ($rows as $r) {
@@ -517,7 +566,7 @@ final class ApprovalService
         // --- "Not yet reported": draft rows in the PREVIOUS ISO week ----
         $prevWeek = $this->schedule->adjacentWeek($currentWeek, -1);
         $pb = $this->schedule->weekBounds($prevWeek);
-        $prevRows = $this->repo->findAllBetween($pb['start'], $pb['end']);
+        $prevRows = $this->repo->findAllBetween($pb['start'], $pb['end'], null, true);
         $notReported = [];
         foreach ($prevRows as $r) {
             if ((int)$r['is_pending'] === 0) {

@@ -54,8 +54,13 @@ final class ApprovalRepository
      * All bookings in [startTs, endTs] (same start_date/end_date bounds as
      * the canonical week query), across ALL employees, optionally limited
      * to one machid. Used by the admin overview/detail views.
+     *
+     * $activeOnly = true limits to ACTIVE employees (cal_resources.status
+     * = 'a') — the admin default views. The detail/approval path passes
+     * false (via the machid variant) so an inactive employee's already
+     * submitted weeks can still be reviewed and approved.
      */
-    public function findAllBetween(int $startTs, int $endTs, ?string $machid = null): array
+    public function findAllBetween(int $startTs, int $endTs, ?string $machid = null, bool $activeOnly = false): array
     {
         $sql = self::SELECT_ADMIN . "
             WHERE res.start_date >= ? AND res.end_date <= ?
@@ -65,6 +70,9 @@ final class ApprovalRepository
             $sql .= " AND res.machid = ?";
             $params[] = $machid;
         }
+        if ($activeOnly) {
+            $sql .= " AND rs.status = 'a'";
+        }
         $sql .= " ORDER BY rs.name, res.start_date, res.starttime";
         $stmt = Database::get()->prepare($sql);
         $stmt->execute($params);
@@ -72,16 +80,21 @@ final class ApprovalRepository
     }
 
     /**
-     * The whole approval queue: every submitted booking (is_pending = 1),
-     * regardless of age. Powers the dashboard counters and the
-     * "older weeks still waiting" list. (~1 500 rows in dev data — fine
-     * to bucket per ISO week in PHP, where the week math lives.)
+     * The approval queue: every submitted booking (is_pending = 1),
+     * regardless of age. Powers the dashboard counters, the "older weeks
+     * still waiting" list and the "all submitted reports" view.
+     * (~1 500 rows in dev data — fine to bucket per ISO week in PHP,
+     * where the week math lives.)
+     *
+     * $activeOnly = true (dashboard default) counts only active
+     * employees; false includes inactive ones (status 'u').
      */
-    public function findAllPending(): array
+    public function findAllPending(bool $activeOnly = true): array
     {
         $sql = self::SELECT_ADMIN . "
             WHERE res.is_pending = 1
-              AND res.is_blackout <> 1
+              AND res.is_blackout <> 1"
+            . ($activeOnly ? " AND rs.status = 'a'" : '') . "
             ORDER BY res.start_date, rs.name, res.starttime";
         $stmt = Database::get()->prepare($sql);
         $stmt->execute();
@@ -131,7 +144,18 @@ final class ApprovalRepository
     /** Active employees (machid + name), for filters and dashboard counts. */
     public function activeEmployees(): array
     {
-        $sql = "SELECT machid, name FROM cal_resources WHERE status = 'a' ORDER BY name";
+        return $this->employees(true);
+    }
+
+    /**
+     * Employees for filter selects: active only (default) or all, with
+     * status so inactive ones can be marked in the UI.
+     */
+    public function employees(bool $activeOnly = true): array
+    {
+        $sql = "SELECT machid, name, status FROM cal_resources"
+            . ($activeOnly ? " WHERE status = 'a'" : '')
+            . " ORDER BY name";
         $stmt = Database::get()->prepare($sql);
         $stmt->execute();
         return $stmt->fetchAll();

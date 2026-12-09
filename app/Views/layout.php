@@ -13,7 +13,7 @@ use App\Core\View;
 if (Auth::isAdmin()) {
     $tr_menuItems = [
         ['page' => 'admin',         'label' => t('admin.nav_overview'), 'icon' => 'home',    'match' => ['admin']],
-        ['page' => 'admin_reports', 'label' => t('admin.nav_reports'),  'icon' => 'report',  'match' => ['admin_reports', 'admin_report']],
+        ['page' => 'admin_reports', 'label' => t('admin.nav_reports'),  'icon' => 'report',  'match' => ['admin_reports', 'admin_reports_all', 'admin_report']],
         ['page' => 'admin_history', 'label' => t('admin.nav_history'),  'icon' => 'history', 'match' => ['admin_history']],
     ];
     if (Auth::check()) {

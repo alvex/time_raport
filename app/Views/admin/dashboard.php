@@ -18,6 +18,8 @@ $tr_hours = static fn(float $h) => View::hours(TimeFormatter::formatHours($h));
     <h2 class="hf-section-title" id="tr-adm-queue"><?= View::e(t('admin.queue_title')) ?></h2>
     <a class="hf-btn hf-btn--text" href="<?= View::e(View::url('admin_reports', ['status' => 'submitted'])) ?>"><?= View::e(t('admin.goto_reports')) ?></a>
   </div>
+  <p class="hf-section-note" style="margin:0 0 var(--space-3)"><?= View::e(t('admin.queue_active_note')) ?>
+    <a href="<?= View::e(View::url('admin_reports_all')) ?>"><?= View::e(t('admin.reports_all_link')) ?></a></p>
   <div class="hf-statgrid">
     <div class="hf-statcard">
       <p class="hf-statcard__value hf-num"><?= (int)$stats['pendingEmployees'] ?></p>

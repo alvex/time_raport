@@ -213,6 +213,16 @@ return [
 
     // Admin: rapportöversikt
     'admin.reports_title'        => 'Tidrapporter',
+    'admin.reports_all_title'    => 'Alla inskickade tidrapporter',
+    'admin.reports_all_sub'      => 'Inskickade timmar från både aktiva och inaktiva anställda.',
+    'admin.reports_all_link'     => 'Alla inskickade tidrapporter',
+    'admin.only_active_link'     => 'Visa endast aktiva anställda',
+    'admin.active_note'          => 'Visar endast aktiva anställda.',
+    'admin.queue_active_note'    => 'Siffrorna gäller aktiva anställda.',
+    'admin.back_dashboard'       => 'Tillbaka till adminöversikten',
+    'admin.inactive'             => 'Inaktiv',
+    'admin.range_queue'          => 'Visar hela godkännandekön, oavsett ålder.',
+    'admin.totals_pending'       => '{n} väntande veckorapporter · {p} pass · {h} h inskickade timmar',
     'admin.range_showing'        => 'Visar perioden {range}.',
     'admin.f_toggle'             => 'Sök och filtrera',
     'admin.f_employee'           => 'Anställd',

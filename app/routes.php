@@ -36,6 +36,7 @@ return [
     // Adminmodul — godkännande av tidrapporter
     'admin'              => [AdminDashboardController::class, 'index',   'admin', false],
     'admin_reports'      => [ApprovalController::class, 'reports',       'admin', false],
+    'admin_reports_all'  => [ApprovalController::class, 'reportsAll',    'admin', false],
     'admin_report'       => [ApprovalController::class, 'reportDetails', 'admin', false],
     'admin_approve'      => [ApprovalController::class, 'approve',       'admin', true],
     'admin_history'      => [ApprovalController::class, 'history',       'admin', false],

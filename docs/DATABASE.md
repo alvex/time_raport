@@ -22,7 +22,9 @@ Anställd-konvention: `memberid == cal_resources.machid` (skapad via legacy
 ### cal_resources — anställda
 `machid` char(16) PK, `name`, `status` char(1) ('a' aktiv / 'u' inaktiv),
 `rphone`, `location`, `scheduleid`, `adress`, `birthday`, `fa_name`, `fa_phone`.
-Appen: **read-only** (aktiv-filter vid login).
+Appen: **read-only** (aktiv-filter vid login; adminvyernas standardfilter
+`status = 'a'` — "Alla inskickade tidrapporter" visar även 'u', vars
+inskickade rader fortfarande kan godkännas).
 
 ### cal_reservations — bokningar
 `resid` char(16) PK, `machid` → resource, `scheduleid`,

@@ -12,25 +12,45 @@ $tr_diff = static function (float $d) use ($tr_hours): string {
 };
 $f = $overview['filters'];
 $tr_selectable = array_filter($overview['groups'], static fn($g) => $g['pendingCount'] > 0);
+// Samma vy driver båda sidorna: admin_reports (endast aktiva anställda)
+// och admin_reports_all (aktiva + inaktiva, hela kön som standard).
+$showAll = !empty($showAll);
+$tr_page = $showAll ? 'admin_reports_all' : 'admin_reports';
+$tot = $overview['totals'];
 ?>
 <?php if (!empty($notice)): ?><div class="alert alert-notice"><?= View::e($notice) ?></div><?php endif; ?>
 <?php if (!empty($warning)): ?><div class="alert alert-warning"><?= View::e($warning) ?></div><?php endif; ?>
 
-<h1 class="hf-page-title"><?= View::e(t('admin.reports_title')) ?></h1>
-<p class="hf-page-sub"><?= View::e(t('admin.range_showing', ['range' => $overview['rangeText']])) ?></p>
+<?php if ($showAll): ?>
+<p><a class="hf-btn hf-btn--text" style="padding-left:0" href="<?= View::e(View::url('admin')) ?>">‹ <?= View::e(t('admin.back_dashboard')) ?></a></p>
+<?php endif; ?>
+
+<h1 class="hf-page-title"><?= View::e(t($showAll ? 'admin.reports_all_title' : 'admin.reports_title')) ?></h1>
+<p class="hf-page-sub">
+  <?= View::e($showAll ? t('admin.reports_all_sub') : t('admin.active_note')) ?>
+  <?= !empty($overview['queueMode']) ? View::e(t('admin.range_queue')) : View::e(t('admin.range_showing', ['range' => $overview['rangeText']])) ?>
+</p>
+<p class="hf-page-sub hf-num">
+  <?= View::e(t('admin.totals_pending', [
+      'n' => $tot['pendingGroups'],
+      'p' => $tot['pendingBookings'],
+      'h' => View::hours(TimeFormatter::formatHours((float)$tot['pendingHours'])),
+  ])) ?>
+  · <a href="<?= View::e(View::url($showAll ? 'admin_reports' : 'admin_reports_all')) ?>"><?= View::e(t($showAll ? 'admin.only_active_link' : 'admin.reports_all_link')) ?></a>
+</p>
 
 <section class="hf-section">
   <details class="hf-details hf-panel" <?= ($f['machid'] || $f['week'] || $f['from'] || $f['to'] || $f['status'] !== 'all' || $f['dev'] || $f['q'] !== '') ? 'open' : '' ?>>
     <summary class="hf-btn hf-btn--text" style="padding-left:0"><?= View::e(t('admin.f_toggle')) ?></summary>
     <form method="get" action="index.php">
-      <input type="hidden" name="page" value="admin_reports">
+      <input type="hidden" name="page" value="<?= View::e($tr_page) ?>">
       <div class="hf-filtergrid">
         <div class="hf-field">
           <label for="f-machid"><?= View::e(t('admin.f_employee')) ?></label>
           <select id="f-machid" class="hf-select" name="machid">
             <option value=""><?= View::e(t('admin.f_all')) ?></option>
             <?php foreach ($overview['employees'] as $emp): ?>
-            <option value="<?= View::e($emp['machid']) ?>"<?= $f['machid'] === $emp['machid'] ? ' selected' : '' ?>><?= View::e($emp['name']) ?></option>
+            <option value="<?= View::e($emp['machid']) ?>"<?= $f['machid'] === $emp['machid'] ? ' selected' : '' ?>><?= View::e($emp['name'] . (!empty($emp['inactive']) ? ' (' . t('admin.inactive') . ')' : '')) ?></option>
             <?php endforeach; ?>
           </select>
         </div>
@@ -80,7 +100,7 @@ $tr_selectable = array_filter($overview['groups'], static fn($g) => $g['pendingC
       </label>
       <div class="hf-filteractions">
         <button class="hf-btn hf-btn--secondary" type="submit"><?= View::e(t('admin.f_apply')) ?></button>
-        <a class="hf-btn hf-btn--text" href="<?= View::e(View::url('admin_reports')) ?>"><?= View::e(t('admin.f_reset')) ?></a>
+        <a class="hf-btn hf-btn--text" href="<?= View::e(View::url($tr_page)) ?>"><?= View::e(t('admin.f_reset')) ?></a>
       </div>
     </form>
   </details>
@@ -97,6 +117,7 @@ $tr_selectable = array_filter($overview['groups'], static fn($g) => $g['pendingC
   <form method="post" action="<?= View::e(View::url('admin_approve')) ?>" data-confirm="<?= View::e(t('admin.bulk_confirm')) ?>">
     <input type="hidden" name="_token" value="<?= View::e(Csrf::token()) ?>">
     <input type="hidden" name="mode" value="bulk">
+    <?php if ($showAll): ?><input type="hidden" name="src" value="all"><?php endif; ?>
     <div class="hf-admintable-wrap">
       <table class="hf-table hf-admintable">
         <thead>
@@ -124,7 +145,12 @@ $tr_selectable = array_filter($overview['groups'], static fn($g) => $g['pendingC
                      aria-label="<?= View::e(t('admin.select_aria', ['name' => $g['employee_name'], 'week' => $g['isoWeek']])) ?>">
               <?php endif; ?>
             </td>
-            <td><?= View::e($g['employee_name']) ?></td>
+            <td>
+              <?= View::e($g['employee_name']) ?>
+              <?php if ($showAll && !empty($g['inactive'])): ?>
+              <span class="hf-badge-inactive"><?= View::e(t('admin.inactive')) ?></span>
+              <?php endif; ?>
+            </td>
             <td><span class="hf-num"><?= View::e($g['isoWeek']) ?></span><br><small class="hf-tablesub"><?= View::e($g['rangeLabel']) ?></small></td>
             <td class="hf-num"><?= (int)$g['jobCount'] ?></td>
             <td class="hf-num"><?= View::e($tr_hours((float)$g['booked_hours'])) ?></td>

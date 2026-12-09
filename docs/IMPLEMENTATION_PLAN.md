@@ -103,6 +103,21 @@ stället för `scheduledev admin.php?tool=approval`.
       logotypen (`.topbar-home`; anställd → dashboard, admin → admin;
       aktiv startsida ifylld; endast ikon < 420 px). Logotypen länkar
       till samma rollberoende startsida.
+- [x] **Aktiv/inaktiv-filtrering (2026-12-09):** adminöversikt +
+      `admin_reports` visar som standard endast aktiva anställda
+      (`cal_resources.status = 'a'`, server-side i repositoryt). Ny vy
+      `admin_reports_all` ("Alla inskickade tidrapporter", länkad från
+      dashboarden): hela godkännandekön inkl. inaktiva anställda med
+      diskret "Inaktiv"-markering, totalsummor (rapporter/pass/timmar)
+      och retur till adminöversikten; samma controller/service/vy och
+      samma filter/sortering/godkännande (ingen duplicering). Detalj-/
+      godkännandevägen filtrerar aldrig på status ⇒ inaktivas inskickade
+      veckor kan fortfarande godkännas; historiken inkluderar inaktiva.
+      Verifierat mot dev-datan: 618 väntande pass/10 aktiva i
+      standardvyn; 1 469 pass/44 anställda (226 inaktiva veckogrupper) i
+      alla-vyn; fingerprint kö-vy ↔ detaljvy konsistent; nya routen
+      rollgrindad (anställd → 403); 22/22 kontroller PASS +
+      lang-/parity-/approval-sviterna gröna.
 - [x] Verifiering `scripts/approval_check.php`: logiktester PASS
       (statushärledning, fingerprints, gruppering, timmatematik,
       årsskiftesvecka 2026-W53). Rollgrind verifierad mot riktiga

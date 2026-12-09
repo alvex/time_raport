@@ -419,6 +419,14 @@ a.hf-weekrow:hover { background: var(--surface-sunken); }
 .hf-diffpos { color: var(--status-approved-ink); font-weight: 700; }
 .hf-diffneg { color: var(--attention-ink); font-weight: 700; }
 
+/* Diskret markering av inaktiv anställd ("Alla inskickade"-vyn, detaljvyn) */
+.hf-badge-inactive {
+  display: inline-block; vertical-align: middle; margin-left: var(--space-1);
+  padding: 1px 8px; border-radius: var(--radius-pill);
+  background: var(--status-open-bg); color: var(--ink-muted);
+  font-size: 12px; line-height: 18px; font-weight: 600; white-space: nowrap;
+}
+
 /* Namnchips (ej rapporterat förra veckan) */
 .hf-chiplist { list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; }
 .hf-chip {

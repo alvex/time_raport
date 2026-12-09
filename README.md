@@ -18,6 +18,10 @@ schemaändringar.
   markerade → Historik. Statusmaskinen (`is_pending`) delas med
   scheduledev, så godkännanden syns omedelbart i båda systemen;
   godkännande går fortfarande att göra även i scheduledevs admin.
+  Standardvyerna visar endast **aktiva** anställda; länken
+  "Alla inskickade tidrapporter" på adminöversikten öppnar hela
+  godkännandekön inkl. inaktiva anställda (markerade "Inaktiv"),
+  vilkas inskickade veckor fortfarande kan godkännas.
 
 ## Kom igång
 

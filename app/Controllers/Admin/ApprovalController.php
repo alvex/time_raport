@@ -17,12 +17,38 @@ use App\Services\ApprovalService;
  */
 final class ApprovalController
 {
-    /** Overview: employee-week groups with search/filter/sort. */
+    /**
+     * Overview: employee-week groups with search/filter/sort.
+     * Default admin view — ONLY active employees (server-side filter
+     * in ApprovalRepository).
+     */
     public function reports(): void
     {
         $service = new ApprovalService();
         View::render('admin/reports', [
             'overview' => $service->buildOverview($_GET),
+            'showAll'  => false,
+            'notice'   => Session::getFlash('notice'),
+            'warning'  => Session::getFlash('warning'),
+        ]);
+    }
+
+    /**
+     * "Alla inskickade tidrapporter": the whole approval queue including
+     * INACTIVE employees (marked in the view), same filters/sorting/
+     * approval actions, rendered through the same view — no duplicated
+     * markup or logic. Without an explicit period it lists every
+     * waiting week regardless of age.
+     */
+    public function reportsAll(): void
+    {
+        $service = new ApprovalService();
+        View::render('admin/reports', [
+            'overview' => $service->buildOverview($_GET, [
+                'includeInactive' => true,
+                'queueDefault'    => true,
+            ]),
+            'showAll'  => true,
             'notice'   => Session::getFlash('notice'),
             'warning'  => Session::getFlash('warning'),
         ]);
@@ -52,14 +78,18 @@ final class ApprovalController
         ]);
     }
 
-    /** Historical (approved) reports, grouped per employee-week. */
+    /**
+     * Historical (approved) reports, grouped per employee-week.
+     * Includes inactive employees — history covers people who have
+     * since left (behavior unchanged from before the active filter).
+     */
     public function history(): void
     {
         $service = new ApprovalService();
         $q = $_GET;
         $q['status'] = 'approved';          // forced server-side
         View::render('admin/history', [
-            'overview' => $service->buildOverview($q),
+            'overview' => $service->buildOverview($q, ['includeInactive' => true]),
             'notice'   => Session::getFlash('notice'),
             'warning'  => Session::getFlash('warning'),
         ]);
@@ -102,6 +132,9 @@ final class ApprovalController
             return;
         }
 
+        // Tillbaka till vyn adminen agerade i (endast kända sidnycklar).
+        $backPage = (isset($_POST['src']) && $_POST['src'] === 'all') ? 'admin_reports_all' : 'admin_reports';
+
         if ($mode === 'bulk' && isset($_POST['groups']) && is_array($_POST['groups'])) {
             $approved = 0;
             $refused = 0;
@@ -131,12 +164,12 @@ final class ApprovalController
             } else {
                 Session::flash('warning', t('admin.refused_bulk'));
             }
-            header('Location: ' . View::url('admin_reports'));
+            header('Location: ' . View::url($backPage));
             return;
         }
 
         Session::flash('warning', t('admin.refused_invalid'));
-        header('Location: ' . View::url('admin_reports'));
+        header('Location: ' . View::url($backPage));
     }
 
     private function flashWeekOutcome(array $res): void

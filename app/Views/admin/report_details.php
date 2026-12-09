@@ -16,7 +16,8 @@ $tr_diff = static function (float $d) use ($tr_hours): string {
 
 <p><a class="hf-btn hf-btn--text" style="padding-left:0" href="<?= View::e(View::url('admin_reports')) ?>">‹ <?= View::e(t('admin.back_reports')) ?></a></p>
 
-<h1 class="hf-page-title"><?= View::e($detail['employee_name']) ?> — <?= View::e(t('week.title', ['week' => $detail['weekNumber']])) ?></h1>
+<h1 class="hf-page-title"><?= View::e($detail['employee_name']) ?> — <?= View::e(t('week.title', ['week' => $detail['weekNumber']])) ?>
+  <?php if (!empty($detail['inactive'])): ?><span class="hf-badge-inactive"><?= View::e(t('admin.inactive')) ?></span><?php endif; ?></h1>
 <p class="hf-page-sub"><?= View::e($detail['rangeLabel']) ?> · <?= View::e($detail['isoWeek']) ?> · <?php View::partial('status', ['status' => $detail['status']]); ?></p>
 
 <?php if ($detail['draftCount'] > 0): ?>

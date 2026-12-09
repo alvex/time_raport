@@ -73,6 +73,19 @@ extra lager.
   (`hf-page--wide`) med horisontellt skrollbara tabeller på mobil.
   Audit-trail: `App\Core\AuditLog` → `storage/logs/approval-YYYY-MM.log.php`.
 
+  **Aktiv/inaktiv-filtrering:** adminöversikten och `admin_reports` visar
+  som standard ENDAST aktiva anställda (`cal_resources.status = 'a'`);
+  filtret ligger server-side i `ApprovalRepository` (`$activeOnly`).
+  `admin_reports_all` ("Alla inskickade tidrapporter", länkad från
+  dashboarden) återanvänder samma controller/service/vy men inkluderar
+  inaktiva anställda (diskret "Inaktiv"-markering) och listar utan
+  explicit period HELA godkännandekön (kö-läge: `findAllPending`,
+  oavsett ålder) med totalsummor. Detalj-/godkännandevägen
+  (`weekDetail`/`approveWeek`) filtrerar ALDRIG på status — en inaktiv
+  anställds redan inskickade veckor kan fortfarande granskas och
+  godkännas. Historiken inkluderar inaktiva (tidigare anställdas
+  godkända veckor ska gå att slå upp).
+
 - **Navigering (rollmedveten):** layouten (`app/Views/layout.php`) väljer
   meny efter sessionens roll. Anställd: Idag/Vecka/Tidrapport/Historik;
   admin: Översikt/Rapporter/Historik i bottennavigeringen (+ "Idag" för
