@@ -114,6 +114,7 @@ final class View
             // Påminnelse
             'bell'      => '<path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/>',
             // Status och avvikelse
+            'alert'     => '<path d="M10.3 4.2 2.8 17.6a2 2 0 0 0 1.7 2.9h15a2 2 0 0 0 1.7-2.9L13.7 4.2a2 2 0 0 0-3.4 0z"/><path d="M12 9.5V14M12 17h.01"/>',
             'open'      => '<circle cx="12" cy="12" r="9" stroke-dasharray="3.5 3"/>',
             'approved'  => '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
             'info'      => '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',

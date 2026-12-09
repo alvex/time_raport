@@ -17,9 +17,10 @@ final class DashboardController
     {
         $service = new ApprovalService();
         $month = isset($_GET['month']) && is_string($_GET['month']) ? $_GET['month'] : null;
+        $week = isset($_GET['week']) && is_string($_GET['week']) ? $_GET['week'] : null;
 
         View::render('admin/dashboard', [
-            'stats'   => $service->dashboard($month),
+            'stats'   => $service->dashboard($month, $week),
             'notice'  => Session::getFlash('notice'),
             'warning' => Session::getFlash('warning'),
         ]);

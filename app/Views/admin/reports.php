@@ -29,6 +29,7 @@ $tot = $overview['totals'];
 <p class="hf-page-sub">
   <?= View::e($showAll ? t('admin.reports_all_sub') : t('admin.active_note')) ?>
   <?= !empty($overview['queueMode']) ? View::e(t('admin.range_queue')) : View::e(t('admin.range_showing', ['range' => $overview['rangeText']])) ?>
+  <?php if (!empty($overview['employeeDefault'])): ?><?= View::e(t('admin.range_default_note')) ?><?php endif; ?>
 </p>
 <p class="hf-page-sub hf-num">
   <?= View::e(t('admin.totals_pending', [
@@ -51,21 +52,40 @@ $tot = $overview['totals'];
     View::partial('week_nav', ['nav' => $overview['weekNav'], 'page' => $tr_page, 'params' => $tr_navParams]);
 endif; ?>
 
-<section class="hf-section">
-  <details class="hf-details hf-panel" <?= ($f['machid'] || $f['week'] || $f['from'] || $f['to'] || $f['status'] !== 'all' || $f['dev'] || $f['q'] !== '') ? 'open' : '' ?>>
-    <summary class="hf-btn hf-btn--text" style="padding-left:0"><?= View::e(t('admin.f_toggle')) ?></summary>
-    <form method="get" action="index.php">
-      <input type="hidden" name="page" value="<?= View::e($tr_page) ?>">
+<section class="hf-section" aria-label="<?= View::e(t('admin.f_toggle')) ?>">
+  <form method="get" action="index.php">
+    <input type="hidden" name="page" value="<?= View::e($tr_page) ?>">
+    <!-- Snabbfilter: anställd + status, sida vid sida på dator och under
+         varandra på mobil. Byte skickar formuläret direkt (app.js);
+         utan JavaScript finns knappen i noscript-blocket. -->
+    <div class="hf-quickfilter">
+      <div class="hf-field">
+        <label for="f-machid"><?= View::e(t('admin.f_pick_employee')) ?></label>
+        <select id="f-machid" class="hf-select" name="machid" data-autosubmit>
+          <option value=""><?= View::e(t('admin.f_all_employees')) ?></option>
+          <?php foreach ($overview['employees'] as $emp): ?>
+          <option value="<?= View::e($emp['machid']) ?>"<?= $f['machid'] === $emp['machid'] ? ' selected' : '' ?>><?= View::e($emp['name'] . (!empty($emp['inactive']) ? ' (' . t('admin.inactive') . ')' : '')) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <div class="hf-field">
+        <label for="f-status"><?= View::e(t('admin.f_status')) ?></label>
+        <select id="f-status" class="hf-select" name="status" data-autosubmit>
+          <?php foreach (['all', 'submitted', 'partial', 'draft', 'approved'] as $st): ?>
+          <option value="<?= $st ?>"<?= $f['status'] === $st ? ' selected' : '' ?>><?= View::e($st === 'all' ? t('admin.f_status_all') : t('status.' . $st)) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <noscript><button class="hf-btn hf-btn--secondary" type="submit"><?= View::e(t('admin.f_apply')) ?></button></noscript>
+    </div>
+    <?php if (empty($f['machid'])): ?>
+    <p class="hf-section-note" style="margin:var(--space-2) 0 0"><?= View::e(t('admin.pick_employee_note')) ?></p>
+    <?php endif; ?>
+
+    <details class="hf-details hf-panel" style="margin-top:var(--space-3)" <?= ($f['week'] || $f['from'] || $f['to'] || $f['dev'] || $f['q'] !== '') ? 'open' : '' ?>>
+      <summary class="hf-btn hf-btn--text" style="padding-left:0"><?= View::e(t('admin.f_toggle')) ?></summary>
+      <div class="hf-details__body">
       <div class="hf-filtergrid">
-        <div class="hf-field">
-          <label for="f-machid"><?= View::e(t('admin.f_employee')) ?></label>
-          <select id="f-machid" class="hf-select" name="machid">
-            <option value=""><?= View::e(t('admin.f_all')) ?></option>
-            <?php foreach ($overview['employees'] as $emp): ?>
-            <option value="<?= View::e($emp['machid']) ?>"<?= $f['machid'] === $emp['machid'] ? ' selected' : '' ?>><?= View::e($emp['name'] . (!empty($emp['inactive']) ? ' (' . t('admin.inactive') . ')' : '')) ?></option>
-            <?php endforeach; ?>
-          </select>
-        </div>
         <div class="hf-field">
           <label for="f-q"><?= View::e(t('admin.f_q')) ?></label>
           <input id="f-q" class="hf-input" type="text" name="q" value="<?= View::e($f['q']) ?>" placeholder="<?= View::e(t('admin.f_q_ph')) ?>">
@@ -81,14 +101,6 @@ endif; ?>
         <div class="hf-field">
           <label for="f-to"><?= View::e(t('admin.f_to')) ?></label>
           <input id="f-to" class="hf-input" type="date" name="to" value="<?= View::e($f['to']) ?>">
-        </div>
-        <div class="hf-field">
-          <label for="f-status"><?= View::e(t('admin.f_status')) ?></label>
-          <select id="f-status" class="hf-select" name="status">
-            <?php foreach (['all', 'submitted', 'partial', 'draft', 'approved'] as $st): ?>
-            <option value="<?= $st ?>"<?= $f['status'] === $st ? ' selected' : '' ?>><?= View::e($st === 'all' ? t('admin.f_status_all') : t('status.' . $st)) ?></option>
-            <?php endforeach; ?>
-          </select>
         </div>
         <div class="hf-field">
           <label for="f-sort"><?= View::e(t('admin.f_sort')) ?></label>
@@ -111,11 +123,12 @@ endif; ?>
         <?= View::e(t('admin.f_dev')) ?>
       </label>
       <div class="hf-filteractions">
-        <button class="hf-btn hf-btn--secondary" type="submit"><?= View::e(t('admin.f_apply')) ?></button>
+        <button class="hf-btn hf-btn--secondary" type="submit"><?= View::e(t('admin.f_search')) ?></button>
         <a class="hf-btn hf-btn--text" href="<?= View::e(View::url($tr_page)) ?>"><?= View::e(t('admin.f_reset')) ?></a>
       </div>
-    </form>
-  </details>
+      </div>
+    </details>
+  </form>
 </section>
 
 <section class="hf-section hf-section--major" aria-labelledby="tr-adm-grid">

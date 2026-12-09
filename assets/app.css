@@ -291,6 +291,29 @@ a.hf-weekrow:hover { background: var(--surface-sunken); }
 .hf-nav a[aria-current="page"] .hf-pill { background: var(--primary); color: var(--on-primary); }
 .hf-nav a:focus-visible { outline-offset: -2px; }
 
+/* ---------- Adminnav: bottenmeny på smala skärmar, sidhuvud på breda ----------
+   Växlingen sker helt i CSS vid 760px (projektets breda brytpunkt, där
+   logotyp, tre länkar och språkval ryms utan radbrytning): display:none
+   tar den dolda menyn ur både layout och tabbordning, så bara en meny
+   är synlig och nåbar med tangentbordet åt gången. */
+.hf-topnav { display: none; }
+@media (min-width: 760px) {
+  .topbar--wide .topbar-inner { max-width: 1100px; } /* matchar .hf-page--wide */
+  .topbar--wide .topbar-home { display: none; }      /* Översikt ligger i topnaven */
+  .hf-topnav { display: flex; align-items: center; gap: var(--space-1); flex-wrap: nowrap; }
+  .hf-topnav a {
+    display: inline-flex; align-items: center; gap: 6px;
+    min-height: 40px; padding: 6px 12px; border-radius: var(--radius-pill);
+    color: var(--ink-secondary); text-decoration: none;
+    font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap;
+  }
+  .hf-topnav a:hover { background: var(--primary-soft); color: var(--primary); }
+  .hf-topnav a[aria-current="page"] { background: var(--primary); color: var(--on-primary); font-weight: 700; }
+  .hf-nav--adminpage { display: none; }
+  /* Utan bottenmeny behöver innehållet ingen frigångsyta för den. */
+  .hf-page--wide { padding-bottom: var(--space-8); }
+}
+
 /* ---------- Appens ram: toppfält, språkmeny, sidfot ---------- */
 .topbar {
   background: var(--surface); border-bottom: 1px solid var(--border);
@@ -393,8 +416,13 @@ a.hf-weekrow:hover { background: var(--surface-sunken); }
 .hf-statcard--accent { border-top: 3px solid var(--primary); }
 .hf-statcard--accent .hf-statcard__value { color: var(--primary); }
 
+/* Snabbfilter (anställd + status): sida vid sida på dator, staplade på mobil */
+.hf-quickfilter { display: grid; grid-template-columns: 1fr; gap: var(--space-3); align-items: end; }
+@media (min-width: 640px) { .hf-quickfilter { grid-template-columns: 1fr 1fr auto; max-width: 720px; } }
+
 /* Filterformulär */
 .hf-filtergrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--space-3); }
+.hf-details__body { display: grid; gap: var(--space-3); margin-top: var(--space-2); }
 .hf-filteractions { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; margin-top: var(--space-3); }
 .hf-input {
   min-height: var(--tap-min); width: 100%; border: 1px solid var(--border-control);
@@ -414,6 +442,33 @@ a.hf-weekrow:hover { background: var(--surface-sunken); }
 .hf-tablesub { color: var(--ink-muted); font-size: 13px; line-height: 18px; }
 .hf-cell--comment { max-width: 220px; }
 .hf-row--draft td { background: var(--surface-sunken); }
+
+/* Detaljvyn (admin_report): på dator ska HELA raden synas utan
+   horisontell skroll — fast kolumnlayout där tal-kolumnerna är kompakta
+   och kund/adress/kommentar radbryts i stället för att trycka ut
+   status- och åtgärdskolumnen. Under 1100px gäller admintabellens
+   vanliga skroll inom sin egen behållare. */
+@media (min-width: 1100px) {
+  .hf-admintable--detail { min-width: 0; width: 100%; table-layout: fixed; }
+  .hf-admintable--detail th, .hf-admintable--detail td { padding-left: var(--space-2); padding-right: var(--space-2); }
+  /* Tätare rubriker så att varje ord ryms på sin rad (aldrig brytning
+     mitt i ord); långa rubriker radbryts mellan orden. */
+  .hf-admintable--detail th { font-size: 12px; }
+  .hf-admintable--detail th.hf-num { white-space: normal; }
+  /* Statusbrickan får radbrytas hellre än att klippas */
+  .hf-admintable--detail .hf-status { white-space: normal; }
+  .hf-admintable--detail td:first-child .hf-num { white-space: nowrap; }
+  .hf-col--date     { width: 10%; }
+  .hf-col--customer { width: 11.5%; }
+  .hf-col--address  { width: 13%; }
+  .hf-col--time     { width: 6%; }
+  .hf-col--booked   { width: 7.5%; }
+  .hf-col--reported { width: 11%; }
+  .hf-col--diff     { width: 4.5%; }
+  .hf-col--comment  { width: 9.5%; }
+  .hf-col--status   { width: 10.5%; }
+  .hf-col--action   { width: 10.5%; }
+}
 
 /* Timavvikelse: grönt = fler timmar än bokat, orange = färre. */
 .hf-diffpos { color: var(--status-approved-ink); font-weight: 700; }
@@ -457,6 +512,78 @@ a.hf-weekrow:hover { background: var(--surface-sunken); }
   background: var(--status-open-bg); color: var(--ink-muted);
   font-size: 12px; line-height: 18px; font-weight: 600; white-space: nowrap;
 }
+
+/* Sektionsrubrik i adminöversikten (mockup: fet, normal skiftläge) */
+.hf-heading { font-size: 20px; line-height: 26px; font-weight: 700; color: var(--ink); margin: 0 0 var(--space-3); }
+
+/* Åtgärdskort ("Att åtgärda"): ikon + text + knapp; orange varnar,
+   grönt kvitterar att inget återstår. details-varianten expanderar
+   till innehåll (namnchips) utan JavaScript. */
+.hf-action {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-card); overflow: hidden;
+}
+.hf-action--warn { background: var(--attention-bg); border-color: #f1d9ba; }
+.hf-action--ok { box-shadow: none; }
+.hf-action__row {
+  display: grid; grid-template-columns: 28px 1fr; gap: var(--space-2) var(--space-3);
+  align-items: center; padding: var(--space-3) var(--space-4); min-height: var(--tap-min);
+}
+@media (min-width: 640px) { .hf-action__row { grid-template-columns: 28px 1fr auto; } }
+summary.hf-action__row { list-style: none; cursor: pointer; }
+summary.hf-action__row::-webkit-details-marker { display: none; }
+.hf-action__icon { width: 26px; height: 26px; color: var(--primary); }
+.hf-action--warn .hf-action__icon { color: var(--attention-ink); }
+.hf-action--ok .hf-action__icon { color: var(--status-approved-ink); }
+.hf-action__text { display: grid; gap: 2px; min-width: 0; }
+.hf-action__title { margin: 0; font-size: 17px; line-height: 24px; font-weight: 700; color: var(--ink); }
+.hf-action__sub { margin: 0; font-size: 14px; line-height: 20px; color: var(--ink-secondary); }
+.hf-action__ok { margin: 0; font-size: 15px; line-height: 22px; color: var(--ink); }
+.hf-action__btn { grid-column: 1 / -1; }
+@media (min-width: 640px) { .hf-action__btn { grid-column: auto; } }
+.hf-action__body { padding: 0 var(--space-4) var(--space-4); }
+
+/* Rapporter-sektionen: filterkort + veckokort */
+.hf-filtercard { align-items: end; }
+@media (min-width: 640px) { .hf-filtercard { grid-template-columns: 1fr 1fr auto; } }
+.hf-filtercard__all {
+  justify-self: start; align-self: center; display: inline-flex; align-items: center;
+  min-height: var(--tap-min); color: var(--primary); text-decoration: underline;
+  font-size: 14px; line-height: 20px; font-weight: 600;
+}
+@media (min-width: 640px) { .hf-filtercard__all { justify-self: end; } }
+.hf-weekcard { grid-template-columns: var(--tap-min) 1fr var(--tap-min); align-items: center; gap: var(--space-2); }
+.hf-weekcard__label { text-align: center; min-width: 0; }
+.hf-weekcard__title { margin: 0; font-size: 16px; line-height: 22px; font-weight: 700; }
+.hf-weekcard__open { grid-column: 1 / -1; }
+@media (min-width: 760px) {
+  .hf-weekcard { grid-template-columns: var(--tap-min) 1fr var(--tap-min) auto; }
+  .hf-weekcard__open { grid-column: auto; margin-left: var(--space-2); }
+}
+
+/* Expanderbar veckogrupp (details/summary — fungerar utan JavaScript) */
+.hf-group {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-card); overflow: hidden;
+}
+.hf-group + .hf-group { margin-top: var(--space-3); }
+.hf-group__summary {
+  list-style: none; cursor: pointer;
+  display: flex; align-items: center; gap: var(--space-3);
+  padding: var(--space-3) var(--space-4); min-height: var(--tap-min);
+}
+.hf-group__summary::-webkit-details-marker { display: none; }
+.hf-group__summary:hover { background: var(--surface-sunken); }
+.hf-group__head { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.hf-group__title { font-size: 17px; line-height: 24px; font-weight: 700; }
+.hf-group__sub { font-size: 14px; line-height: 20px; color: var(--ink-secondary); }
+.hf-group__st { flex: none; }
+.hf-group__chev { color: var(--ink-muted); transition: transform .15s ease; }
+.hf-group[open] > .hf-group__summary .hf-group__chev { transform: rotate(90deg); }
+.hf-group__body { border-top: 1px solid var(--border); padding: var(--space-3) var(--space-4); }
+/* Radlista inuti en grupp: gruppen bär redan ram och skugga */
+.hf-weeklist--ingroup { border: 0; border-radius: 0; box-shadow: none; border-top: 1px solid var(--border); }
+.hf-weeklist--ingroup li:first-child .hf-weekrow { border-top: 0; }
 
 /* Namnchips (ej rapporterat förra veckan) */
 .hf-chiplist { list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; }

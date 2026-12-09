@@ -39,7 +39,7 @@ $tr_return = '?' . (string)($_SERVER['QUERY_STRING'] ?? '');
 <link rel="stylesheet" href="assets/app.css?v=<?= (int)@filemtime(TR_ROOT . '/assets/app.css') ?>">
 </head>
 <body class="hf">
-<header class="topbar">
+<header class="topbar<?= $tr_isAdminPage ? ' topbar--wide' : '' ?>">
   <div class="topbar-inner">
     <?php
     // Startsidan beror på rollen: admin → adminöversikten, anställd → Idag.
@@ -48,6 +48,17 @@ $tr_return = '?' . (string)($_SERVER['QUERY_STRING'] ?? '');
     <a class="brand" href="<?= View::e(View::url($tr_homePage)) ?>">
       <img class="brand-logo" src="images/hemfresh_logo.png" alt="HemFresh"><span class="brand-app">TimeRapport</span>
     </a>
+    <?php if ($tr_isAdminPage && Auth::isAdmin()): ?>
+    <!-- Adminnav i sidhuvudet på breda skärmar (samma länkar, översättningar
+         och aktiv-logik som bottenmenyn; CSS visar bara en av dem åt gången). -->
+    <nav class="hf-topnav" aria-label="<?= View::e(t('nav.aria')) ?>">
+      <?php foreach ($tr_menuItems as $item): $tr_active = in_array($tr_currentPage, $item['match'], true); ?>
+      <a href="<?= View::e(View::url($item['page'])) ?>"<?= $tr_active ? ' aria-current="page"' : '' ?>>
+        <?= View::icon($item['icon'], 'hf-icon hf-icon--sm') ?><span><?= View::e($item['label']) ?></span>
+      </a>
+      <?php endforeach; ?>
+    </nav>
+    <?php endif; ?>
     <?php if (Auth::check() || Auth::isAdmin()): ?>
     <a class="topbar-home<?= $tr_currentPage === $tr_homePage ? ' is-active' : '' ?>" href="<?= View::e(View::url($tr_homePage)) ?>">
       <?= View::icon('home', 'hf-icon hf-icon--sm') ?><span><?= View::e(Auth::isAdmin() ? t('admin.nav_overview') : t('nav.home')) ?></span>
@@ -84,7 +95,7 @@ $tr_return = '?' . (string)($_SERVER['QUERY_STRING'] ?? '');
 </main>
 
 <?php if (Auth::check() || Auth::isAdmin()): ?>
-<nav class="hf-nav" aria-label="<?= View::e(t('nav.aria')) ?>">
+<nav class="hf-nav<?= $tr_isAdminPage && Auth::isAdmin() ? ' hf-nav--adminpage' : '' ?>" aria-label="<?= View::e(t('nav.aria')) ?>">
   <ul style="grid-template-columns: repeat(<?= count($tr_menuItems) ?>, 1fr)">
     <?php foreach ($tr_menuItems as $item): $active = in_array($tr_currentPage, $item['match'], true); ?>
     <li><a href="<?= View::e(View::url($item['page'])) ?>"<?= $active ? ' aria-current="page"' : '' ?>>
@@ -95,6 +106,6 @@ $tr_return = '?' . (string)($_SERVER['QUERY_STRING'] ?? '');
 </nav>
 <?php endif; ?>
 
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=<?= (int)@filemtime(TR_ROOT . '/assets/app.js') ?>"></script>
 </body>
 </html>

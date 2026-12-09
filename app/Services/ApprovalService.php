@@ -235,21 +235,43 @@ final class ApprovalService
      *                    period (week/from/to), show the ENTIRE approval
      *                    queue (every is_pending = 1 row regardless of
      *                    age) instead of the last-12-weeks range.
+     *   employeeWindowDefault
+     *                    true (admin_reports) = when ONE employee is
+     *                    selected and the request gives no explicit
+     *                    period, default to the window "first day of the
+     *                    PREVIOUS calendar month .. today" (Europe/
+     *                    Stockholm via bootstrap), filtered on the work
+     *                    date (start_date). Spans year boundaries via
+     *                    PHP's relative date math.
      */
     public function buildOverview(array $q, array $opts = []): array
     {
         $includeInactive = !empty($opts['includeInactive']);
         $queueDefault = !empty($opts['queueDefault']);
+        $employeeWindow = !empty($opts['employeeWindowDefault']);
         $currentWeek = $this->schedule->currentIsoWeek();
+
+        // --- employee (needed before the period default is chosen) ------
+        $machid = isset($q['machid']) && is_string($q['machid']) && $q['machid'] !== ''
+            ? $q['machid'] : null;
 
         // --- period ---------------------------------------------------
         $week = $this->schedule->normalizeIsoWeek(isset($q['week']) && is_string($q['week']) ? $q['week'] : null);
         $from = $this->parseDate($q['from'] ?? null);
         $to = $this->parseDate($q['to'] ?? null);
         $queueMode = $queueDefault && $week === null && $from === null && $to === null;
+        $employeeDefault = false;
         $startTs = $endTs = 0;
         if ($queueMode) {
             // Hela godkännandekön — perioden bestäms av raderna själva.
+        } elseif ($employeeWindow && $machid !== null && $week === null && $from === null && $to === null) {
+            // Vald anställd utan uttrycklig period: första dagen i
+            // föregående kalendermånad t.o.m. idag (inklusive), i
+            // Europe/Stockholm. 9 dec → 1 nov–9 dec; 9 jan → 1 dec
+            // föregående år–9 jan.
+            $startTs = strtotime('midnight first day of last month');
+            $endTs = strtotime('today');
+            $employeeDefault = true;
         } elseif ($week !== null) {
             $b = $this->schedule->weekBounds($week);
             $startTs = $b['start'];
@@ -272,10 +294,6 @@ final class ApprovalService
             $startTs = $this->schedule->weekBounds($firstWeek)['start'];
             $endTs = $this->schedule->weekBounds($currentWeek)['end'];
         }
-
-        // --- employee ---------------------------------------------------
-        $machid = isset($q['machid']) && is_string($q['machid']) && $q['machid'] !== ''
-            ? $q['machid'] : null;
 
         $status = isset($q['status']) && in_array($q['status'], ['submitted', 'partial', 'approved', 'draft'], true)
             ? $q['status'] : 'all';
@@ -336,10 +354,13 @@ final class ApprovalService
             }
         }
 
+        $employees = $this->employeesForFilter(!$includeInactive);
+
         return [
             'groups'    => $groups,
             'totals'    => $totals,
             'queueMode' => $queueMode,
+            'employeeDefault' => $employeeDefault,
             // Veckonavigering endast när ett veckofilter är valt — då
             // bläddrar ‹/› vidare till intilliggande veckor.
             'weekNav'   => $week !== null ? $this->weekNav($week) : null,
@@ -351,15 +372,27 @@ final class ApprovalService
                 'sort'   => $sort, 'dir' => $dir,
             ],
             'rangeText' => $queueMode ? '' : date('Y-m-d', $startTs) . ' – ' . date('Y-m-d', $endTs),
-            'employees' => array_map(
-                static fn(array $e) => [
-                    'machid'   => $e['machid'],
-                    'name'     => View::text($e['name']),
-                    'inactive' => ($e['status'] ?? 'a') !== 'a',
-                ],
-                $this->repo->employees(!$includeInactive)
-            ),
+            'employees' => $employees,
         ];
+    }
+
+    /**
+     * Anställda för filterlistor, sorterade på VISNINGSNAMNET
+     * (View::text-avkodat) — databasens ORDER BY name sorterar på
+     * råbytes och kan avvika för blandad latin1/UTF-8-data.
+     */
+    public function employeesForFilter(bool $activeOnly = true): array
+    {
+        $employees = array_map(
+            static fn(array $e) => [
+                'machid'   => $e['machid'],
+                'name'     => View::text($e['name']),
+                'inactive' => ($e['status'] ?? 'a') !== 'a',
+            ],
+            $this->repo->employees($activeOnly)
+        );
+        usort($employees, static fn(array $a, array $b) => strcasecmp($a['name'], $b['name']));
+        return $employees;
     }
 
     private function parseDate($raw): ?int
@@ -546,9 +579,12 @@ final class ApprovalService
         ];
     }
 
-    public function dashboard(?string $month): array
+    public function dashboard(?string $month, ?string $week = null): array
     {
         $currentWeek = $this->schedule->currentIsoWeek();
+        // Veckokortet på översikten kan bläddra vecka för vecka utan att
+        // lämna sidan; ogiltigt värde faller tillbaka till innevarande.
+        $selectedWeek = $this->schedule->normalizeIsoWeek($week) ?? $currentWeek;
         $month = $this->schedule->normalizeMonth($month) ?? $this->schedule->currentMonth();
         $mb = $this->schedule->monthBounds($month);
 
@@ -572,6 +608,33 @@ final class ApprovalService
         ));
         usort($overdue, static fn($a, $b) => strcmp($a['isoWeek'], $b['isoWeek'])
             ?: strcasecmp($a['employee_name'], $b['employee_name']));
+
+        // Gruppera de väntande rapporterna per ISO-vecka (äldsta först) för
+        // översiktens expanderbara veckogrupper. Har alla rapporter i en
+        // vecka samma status lyfts den till grupprubriken (uniformStatus),
+        // annars null och status visas per rad.
+        $overdueWeeks = [];
+        foreach ($overdue as $g) {
+            $wk = $g['isoWeek'];
+            if (!isset($overdueWeeks[$wk])) {
+                $overdueWeeks[$wk] = [
+                    'isoWeek'       => $wk,
+                    'weekNumber'    => $g['weekNumber'],
+                    'rangeLabel'    => $g['rangeLabel'],
+                    'groups'        => [],
+                    'reportCount'   => 0,
+                    'pendingHours'  => 0.0,
+                    'uniformStatus' => $g['status'],
+                ];
+            }
+            $overdueWeeks[$wk]['groups'][] = $g;
+            $overdueWeeks[$wk]['reportCount']++;
+            $overdueWeeks[$wk]['pendingHours'] += $g['pending_hours'];
+            if ($overdueWeeks[$wk]['uniformStatus'] !== $g['status']) {
+                $overdueWeeks[$wk]['uniformStatus'] = null;
+            }
+        }
+        $overdueWeeks = array_values($overdueWeeks);
 
         // --- Period (selected month) ------------------------------------
         // monthBounds' end is EXCLUSIVE (first day of next month); the
@@ -609,7 +672,8 @@ final class ApprovalService
         asort($notReported, SORT_FLAG_CASE | SORT_STRING);
 
         return [
-            'weekNav'           => $this->weekNav($currentWeek),
+            'weekNav'           => $this->weekNav($selectedWeek),
+            'employees'         => $this->employeesForFilter(true),
             'month'             => $month,
             'monthLabel'        => $this->schedule->monthLabel($month),
             'prevMonth'         => $this->schedule->adjacentMonth($month, -1),
@@ -617,13 +681,15 @@ final class ApprovalService
             'isCurrentMonth'    => $month === $this->schedule->currentMonth(),
             'currentWeek'       => $currentWeek,
             'prevWeek'          => $prevWeek,
+            'prevWeekNumber'    => $this->schedule->weekNumber($prevWeek),
+            'prevWeekRange'     => $this->schedule->weekRangeLabel($prevWeek),
             'activeEmployees'   => count($this->repo->activeEmployees()),
             // Queue
             'pendingEmployees'  => count($pendingEmployees),
             'pendingWeekCount'  => count($pendingGroups),
             'pendingBookings'   => count($pendingRows),
             'pendingHours'      => $pendingMinutes / 60,
-            'overdueGroups'     => $overdue,
+            'overdueWeeks'      => $overdueWeeks,
             // Period
             'reportedHours'     => $reportedMinutes / 60,
             'approvedHours'     => $approvedMinutes / 60,

@@ -35,3 +35,13 @@ document.addEventListener('submit', function (ev) {
     });
   }, 0);
 });
+
+// 3) Snabbfilter: select med data-autosubmit skickar sitt formulär direkt
+//    vid byte (adminens anställd-/statusfilter). Utan JavaScript visar
+//    vyn en vanlig Filtrera-knapp i ett noscript-block.
+document.addEventListener('change', function (ev) {
+  var el = ev.target;
+  if (el && el.matches && el.matches('select[data-autosubmit]') && el.form) {
+    el.form.submit();
+  }
+});

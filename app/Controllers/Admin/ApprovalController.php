@@ -26,7 +26,9 @@ final class ApprovalController
     {
         $service = new ApprovalService();
         View::render('admin/reports', [
-            'overview' => $service->buildOverview($_GET),
+            // employeeWindowDefault: vald anställd utan uttrycklig period
+            // visar första dagen i föregående månad t.o.m. idag.
+            'overview' => $service->buildOverview($_GET, ['employeeWindowDefault' => true]),
             'showAll'  => false,
             'notice'   => Session::getFlash('notice'),
             'warning'  => Session::getFlash('warning'),

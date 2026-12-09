@@ -28,8 +28,24 @@ $tr_diff = static function (float $d) use ($tr_hours): string {
 
 <section class="hf-section">
   <div class="hf-admintable-wrap">
-    <table class="hf-table hf-admintable">
+    <table class="hf-table hf-admintable hf-admintable--detail">
       <caption class="hf-visually-hidden"><?= View::e(t('admin.detail_caption', ['name' => $detail['employee_name'], 'week' => $detail['isoWeek']])) ?></caption>
+      <!-- Kolumnbredder för den fasta layouten på dator (app.css):
+           kompakta tal-kolumner, radbrytande textkolumner, reserverad
+           plats för status och åtgärd längst till höger. -->
+      <colgroup>
+        <col class="hf-col--date">
+        <col class="hf-col--customer">
+        <col class="hf-col--address">
+        <col class="hf-col--time">
+        <col class="hf-col--time">
+        <col class="hf-col--booked">
+        <col class="hf-col--reported">
+        <col class="hf-col--diff">
+        <col class="hf-col--comment">
+        <col class="hf-col--status">
+        <col class="hf-col--action">
+      </colgroup>
       <thead>
         <tr>
           <th><?= View::e(t('report.h_date')) ?></th>
